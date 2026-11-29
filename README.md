@@ -17,7 +17,8 @@ No download, no account, no install. Everything runs in your browser.
 - Defense and elemental resistances, with a normal/max armor level toggle
 - Materials for your armor and weapon, and where each material comes from
 - Torso Up handled correctly
-- Planned: damage estimates (effective raw and effective element) for blademaster weapons first, then gunners
+- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs and kinsect combinations, and a true raw column in the weapon picker
+- Planned: gunner damage, defense buffs, and saving your buff choices
 
 This is a theorycrafting tool. It does not search for or optimize sets. Find a set you like with any set searcher, then recreate and tweak it here.
 
