@@ -27,6 +27,7 @@ const trees = [
   tree(26, 'Spirit', [[10, 'Challenger +1'], [15, 'Challenger +2']]),
   tree(29, 'Tenderizer', [[10, 'Weakness Exploit']]),
   tree(17, 'FreeElemnt', [[10, 'Awaken']]),
+  tree(46, 'Potential', [[-10, 'Worrywart'], [10, 'Adrenaline +1'], [15, 'Adrenaline +2']]),
 ]
 
 const WHITE = { base: [0, 0, 0, 0, 0, 1, 0], plus: [0, 0, 0, 0, 0, 1, 0] } as Weapon['sharpness']
@@ -48,6 +49,7 @@ const ARMORS = {
   challenger: mkArmor(3, 'head', 0, { skills: { '26': 15 } }),
   tenderizer: mkArmor(4, 'head', 0, { skills: { '29': 10 } }),
   awaken: mkArmor(5, 'head', 0, { skills: { '17': 10 } }),
+  adrenaline: mkArmor(6, 'head', 0, { defense: 700, skills: { '46': 15 } }),
 }
 const ctx: BuildContext = { data: mkData({ skills: trees, armor: Object.values(ARMORS), weapons }), charms: [] }
 
@@ -149,6 +151,36 @@ describe('sharpness selection', () => {
   })
 })
 
+describe('one toggle, both cards', () => {
+  it('Adrenaline +2 changes the attack and the defense number; toggling it back restores both', () => {
+    const off = view(100, 'adrenaline')
+    const on = view(100, 'adrenaline', setToggle(INITIAL_CONTROLS, 'skill:adrenaline', true))
+    expect(off.toggles['skill:adrenaline']).toBe(false) // a conditional skill starts off
+    // Attack: true raw 240 + Powercharm 6 + Powertalon 9 = 255, times 1.3 with Adrenaline +2.
+    expect(off.result).toMatchObject({ rawBeforeSong: 255 })
+    expect(on.result).toMatchObject({ rawBeforeSong: 240 * 1.3 + 15 })
+    // Defense: base 700, + Armorcharm 12 + Armortalon 18 = 730; Adrenaline +2 adds 45.
+    expect(off.defense.total).toBe(730)
+    expect(on.defense.total).toBe(775)
+    const back = view(100, 'adrenaline', setToggle(setToggle(INITIAL_CONTROLS, 'skill:adrenaline', true), 'skill:adrenaline', false))
+    expect(back.defense.total).toBe(730)
+    expect(back.result).toMatchObject({ rawBeforeSong: 255 })
+  })
+
+  it('the defense buffs need no weapon; class-bound buffs do', () => {
+    const none = computeDamage(deriveBuild(applyAction(emptyBuild(), { type: 'setArmor', slot: 'head', armorId: 6 }, ctx), ctx), trees, INITIAL_CONTROLS)
+    expect(none.result).toBeNull()
+    expect(none.defense.total).toBe(730) // 700 + 12 + 18
+    expect(none.defense.songFactor).toBe(1)
+  })
+
+  it('Reset buffs resets both', () => {
+    const c = setToggle(setToggle(INITIAL_CONTROLS, 'skill:adrenaline', true), 'item:armorcharm', false)
+    expect(view(100, 'adrenaline', c).defense.total).toBe(700 + 18 + 45)
+    expect(view(100, 'adrenaline', resetToggles(c)).defense.total).toBe(730)
+  })
+})
+
 describe('a weapon change drops the sharpness choice (and only that)', () => {
   /** What the hook keeps after a render with this weapon (null = nothing equipped). */
   const keep = (weaponId: number | null, c: DamageControls) =>
@@ -190,40 +222,46 @@ describe('a weapon change drops the sharpness choice (and only that)', () => {
 
 describe('what the cards list', () => {
   const sources = (v: ReturnType<typeof view>) => v.groups.map((g) => g.source)
+  const ITEMS = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon']
 
   it('Great Sword: the skills of the build (named by their tier) and the items', () => {
     expect(sources(view(100))).toEqual(['item'])
     const v = view(100, 'attackL')
     expect(sources(v)).toEqual(['skill', 'item'])
-    expect(v.groups[0].buffs).toEqual([{ id: 'skill:attack', label: 'Attack Up (L)', condition: null, default: true }])
-    expect(v.groups[1].buffs.map((b) => [b.id, b.default])).toEqual([['item:powercharm', true], ['item:powertalon', true]])
+    expect(v.groups[0].buffs).toEqual([{ id: 'skill:attack', label: 'Attack Up (L)', condition: null, default: true, areas: ['attack'] }])
+    expect(v.groups[1].buffs.map((b) => [b.id, b.default])).toEqual(ITEMS.map((id) => [id, true]))
   })
 
   it('a conditional skill carries its condition', () => {
-    expect(view(100, 'challenger').groups[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger +2', condition: 'raged monster', default: true }])
+    expect(view(100, 'challenger').groups[0].buffs).toEqual([
+      { id: 'skill:challenger', label: 'Challenger +2', condition: 'raged monster', default: true, areas: ['attack'] },
+    ])
   })
 
   it('Hunting Horn: songs', () => {
     const v = view(102)
     expect(sources(v)).toEqual(['item', 'song'])
-    expect(v.groups[1].buffs.map((b) => b.label)).toEqual(['Attack Up (S)', 'Attack Up (L)', 'Affinity Up', 'Element Up'])
+    expect(v.groups[1].buffs.map((b) => b.label)).toEqual(['Attack and Defense Up (S)', 'Attack and Defense Up (L)', 'Affinity Up', 'Element Up'])
     expect(view(100).groups.some((g) => g.source === 'song')).toBe(false)
   })
 
-  it('Insect Glaive: kinsect toggles and the active combination', () => {
+  it('Insect Glaive: kinsect toggles and the active combinations', () => {
     const v = view(103)
     expect(sources(v)).toEqual(['item', 'kinsect'])
-    expect(v.kinsect).toEqual({ label: 'Triple Up', percent: 25 })
+    expect(v.kinsect).toEqual([{ label: 'Triple Up', raw: 25, defense: 8 }])
     const noOrange = view(103, undefined, setToggle(INITIAL_CONTROLS, 'kinsect:orange', false))
-    expect(noOrange.kinsect).toEqual({ label: 'Red + White', percent: 20 })
-    const noRed = setToggle(setToggle(INITIAL_CONTROLS, 'kinsect:orange', false), 'kinsect:red', false)
-    expect(view(103, undefined, noRed).kinsect).toBeNull()
-    expect(view(100).kinsect).toBeNull()
+    expect(noOrange.kinsect).toEqual([{ label: 'Red + White', raw: 20, defense: null }])
+    const noRed = view(103, undefined, setToggle(INITIAL_CONTROLS, 'kinsect:red', false))
+    expect(noRed.kinsect).toEqual([{ label: 'White + Orange', raw: null, defense: 6 }])
+    const noWhite = setToggle(INITIAL_CONTROLS, 'kinsect:white', false)
+    expect(view(103, undefined, noWhite).kinsect).toEqual([])
+    expect(view(100).kinsect).toEqual([])
   })
 
-  it('no weapon: nothing; gunner: unavailable result but the items are still listed', () => {
+  it('no weapon: items are listed, nothing weapon-bound; gunner: unavailable damage but the items are still listed', () => {
     const none = computeDamage(deriveBuild(emptyBuild(), ctx), trees, INITIAL_CONTROLS)
-    expect(none).toMatchObject({ weapon: null, result: null, groups: [] })
+    expect(none).toMatchObject({ weapon: null, result: null, kinsect: [] })
+    expect(none.groups.map((g) => g.source)).toEqual(['item'])
     const bow = view(104)
     expect(bow.result).toMatchObject({ ok: false })
     expect(sources(bow)).toEqual(['item'])

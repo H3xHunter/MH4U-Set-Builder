@@ -140,17 +140,15 @@ describe('BuffsCard', () => {
   const buffs = (d: DamageState) => text(<BuffsCard dmg={d} />)
   const pressed = (d: DamageState) => [...html(<BuffsCard dmg={d} />).matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[2].replace(/<[^>]+>/g, ''), m[1]])
 
-  it('Great Sword: Attack section, the skills of the build, items; no songs or kinsect', () => {
+  it('Great Sword: an Attack and a Defense section, each with its own buffs; no songs or kinsect', () => {
     const d = state(1, 1)
     const t = buffs(d)
     expect(t).toContain('Buffs')
     expect(t).toContain('Reset buffs')
-    expect(t).toContain('Attack Skills Attack Up (L)')
-    expect(t).toContain('Items')
+    expect(t).toContain('Attack Skills Attack Up (L) Items Powercharm Powertalon Defense Items Armorcharm Armortalon')
     expect(t).not.toContain('Songs')
     expect(t).not.toContain('Kinsect')
-    expect(t).not.toContain('Defense')
-    expect(pressed(d)).toEqual([['Attack Up (L)', 'true'], ['Powercharm', 'true'], ['Powertalon', 'true']])
+    expect(pressed(d)).toEqual([['Attack Up (L)', 'true'], ['Powercharm', 'true'], ['Powertalon', 'true'], ['Armorcharm', 'true'], ['Armortalon', 'true']])
   })
 
   it('bullets show their state: off after a toggle', () => {
@@ -162,29 +160,35 @@ describe('BuffsCard', () => {
     expect(pressed(state(1, 3))).toContainEqual(['Challenger +2: raged monster', 'true'])
   })
 
-  it('Hunting Horn: songs with the note about notes', () => {
+  it('Hunting Horn: songs in both sections, with the note about notes', () => {
     const t = buffs(state(2))
     expect(t).toContain('Songs')
     expect(t).toContain('Songs are not yet limited to the horn')
-    expect(pressed(state(2)).map((p) => p[0])).toEqual(['Powercharm', 'Powertalon', 'Attack Up (S)', 'Attack Up (L)', 'Affinity Up', 'Element Up'])
+    expect(pressed(state(2)).map((p) => p[0])).toEqual([
+      'Powercharm', 'Powertalon', 'Attack and Defense Up (S)', 'Attack and Defense Up (L)', 'Affinity Up', 'Element Up',
+      'Armorcharm', 'Armortalon', 'Attack and Defense Up (S)', 'Attack and Defense Up (L)',
+    ])
   })
 
-  it('Insect Glaive: kinsect toggles and the combination as text', () => {
-    expect(buffs(state(3))).toContain('Kinsect Red White Orange Triple Up +25% raw')
+  it('Insect Glaive: kinsect toggles and the combination text, for all four states', () => {
+    expect(buffs(state(3))).toContain('Kinsect Red White Orange Triple Up: +25% raw, +8% defense')
     const noOrange = setToggle(INITIAL_CONTROLS, 'kinsect:orange', false)
-    expect(buffs(state(3, null, noOrange))).toContain('Red + White +20% raw')
-    const none = setToggle(setToggle(INITIAL_CONTROLS, 'kinsect:orange', false), 'kinsect:red', false)
-    expect(buffs(state(3, null, none))).toContain('No combination active')
+    expect(buffs(state(3, null, noOrange))).toContain('Red + White: +20% raw')
+    const noRed = setToggle(INITIAL_CONTROLS, 'kinsect:red', false)
+    expect(buffs(state(3, null, noRed))).toContain('White + Orange: +6% defense')
+    const noWhite = setToggle(INITIAL_CONTROLS, 'kinsect:white', false)
+    expect(buffs(state(3, null, noWhite))).toContain('No combination active')
   })
 
-  it('no weapon: an empty state and no reset button', () => {
+  it('no weapon: attack buffs say to equip one; the Defense section and Reset buffs are still there', () => {
     const t = buffs(state(null))
-    expect(t).toContain('Equip a weapon to see buffs.')
-    expect(t).not.toContain('Reset buffs')
+    expect(t).toContain('Equip a weapon to see attack buffs.')
+    expect(t).toContain('Defense Items Armorcharm Armortalon')
+    expect(t).toContain('Reset buffs')
   })
 
   it('every bullet has a check box (not only color) and visible text', () => {
     const h = html(<BuffsCard dmg={state(1, 1)} />)
-    expect(h.match(/<svg/g)).toHaveLength(3)
+    expect(h.match(/<svg/g)).toHaveLength(5)
   })
 })

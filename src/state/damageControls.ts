@@ -1,7 +1,7 @@
 import type { SkillTree } from '@/data/types'
 import { BUFFS } from '@/lib/buffRegistry'
 import { activeKinsect, defaultToggles, listToggles, type Registry } from '@/lib/damage'
-import { deriveDamage, skillTotals } from './damage'
+import { deriveDamage, deriveDefense, skillTotals } from './damage'
 import type { DerivedBuild } from './derive'
 
 /*
@@ -60,9 +60,10 @@ export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], cont
   return {
     weapon,
     result,
-    groups: weapon ? listToggles(weapon, totals, undefined, trees) : [],
+    defense: deriveDefense(d, toggles),
+    groups: listToggles(weapon, totals, undefined, trees),
     toggles,
-    kinsect: weapon ? activeKinsect(weapon, totals, toggles) : null,
+    kinsect: activeKinsect(weapon, totals, toggles),
     sharpnessColor: color,
     controls: stale ? clearSharpness(controls) : controls,
   }

@@ -1,5 +1,5 @@
 import type { SkillTree, Weapon } from '@/data/types'
-import { BUFF_SOURCES, BUFFS, EFFECT_TYPES, type Buff, type BuffSource, type Effect, type EffectType } from './buffRegistry'
+import { BUFF_SOURCES, BUFFS, buffAreas, EFFECT_AREA, EFFECT_TYPES, type Buff, type BuffArea, type BuffSource, type Effect, type EffectType } from './buffRegistry'
 import * as T from './damageTables'
 import { activeTier } from './skills'
 import { hunterTypeOfClass } from './weaponClass'
@@ -110,9 +110,9 @@ export function trueRaw(weapon: Pick<Weapon, 'attack' | 'class'>): number | null
 const tierOf = (b: Buff, skills: SkillTotals): number | null =>
   b.skill ? (activeTier(b.skill.tiers.map((points) => ({ points, name: '' })), skills[b.skill.tree] ?? 0)?.points ?? null) : null
 
-/** A buff exists for this build: its class fits and its skill reaches a tier. */
-const isAvailable = (b: Buff, weapon: Weapon, skills: SkillTotals): boolean =>
-  (!b.classes || b.classes.includes(weapon.class)) && (!b.skill || tierOf(b, skills) !== null)
+/** A buff exists for this build: its class fits (a class-limited buff needs a weapon) and its skill reaches a tier. */
+const isAvailable = (b: Buff, weaponClass: string | null, skills: SkillTotals): boolean =>
+  (!b.classes || (weaponClass !== null && b.classes.includes(weaponClass))) && (!b.skill || tierOf(b, skills) !== null)
 
 const toggleState = (b: Buff, toggles: DamageToggles): boolean =>
   Object.hasOwn(toggles, b.id) && typeof toggles[b.id] === 'boolean' ? toggles[b.id] : (b.toggle?.default ?? true)
@@ -122,6 +122,8 @@ export interface ToggleEntry {
   label: string
   condition: string | null
   default: boolean
+  /** The Buffs card sections the buff shows in; the same id is the same state in each. */
+  areas: BuffArea[]
 }
 
 /**
@@ -129,7 +131,7 @@ export interface ToggleEntry {
  * A skill buff is labeled with the name of the tier the build reaches ("Attack Up (L)") when `trees` is given.
  */
 export function listToggles(
-  weapon: Weapon,
+  weapon: Weapon | null,
   skills: SkillTotals,
   registry: Registry = BUFFS,
   trees: readonly SkillTree[] = [],
@@ -139,43 +141,76 @@ export function listToggles(
   return BUFF_SOURCES.map((source) => ({
     source,
     buffs: registry
-      .filter((b) => b.source === source && b.toggle && isAvailable(b, weapon, skills))
-      .map((b) => ({ id: b.id, label: tierName(b) ?? b.label, condition: b.toggle?.condition ?? null, default: b.toggle?.default ?? true })),
+      .filter((b) => b.source === source && b.toggle && isAvailable(b, weapon?.class ?? null, skills))
+      .map((b) => ({
+        id: b.id,
+        label: tierName(b) ?? b.label,
+        condition: b.toggle?.condition ?? null,
+        default: b.toggle?.default ?? true,
+        areas: buffAreas(b, registry),
+      })),
   })).filter((g) => g.buffs.length > 0)
 }
 
 /** The buffs in effect (available for this build and switched on) and their ids. */
-function buffsOn(weapon: Weapon, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
-  const on = registry.filter((b) => isAvailable(b, weapon, skills) && toggleState(b, toggles))
+function buffsOn(weaponClass: string | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
+  const on = registry.filter((b) => isAvailable(b, weaponClass, skills) && toggleState(b, toggles))
   return { on, ids: new Set(on.map((b) => b.id)) }
 }
 
 /** An effect with a `needs` list counts only while all those buffs are on. */
 const needsMet = (e: Effect, ids: ReadonlySet<string>): boolean => !e.needs || e.needs.every((id) => ids.has(id))
 
-/** The kinsect combination that currently applies (the best one), or null: label and percent of raw. */
-export function activeKinsect(weapon: Weapon, skills: SkillTotals, toggles: DamageToggles, registry: Registry = BUFFS): { label: string; percent: number } | null {
-  const { on, ids } = buffsOn(weapon, skills, toggles, registry)
-  let best: { label: string; percent: number } | null = null
+/** An active kinsect combination: its name and the raw and defense percent it gives (null: none of that kind). */
+export interface KinsectCombo {
+  label: string
+  raw: number | null
+  defense: number | null
+}
+
+/**
+ * The kinsect combinations in effect: the best raw one and the best defense one (one entry when the same combination
+ * gives both, like Triple Up). Empty when no combination is active.
+ */
+export function activeKinsect(weapon: Weapon | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry = BUFFS): KinsectCombo[] {
+  const { on, ids } = buffsOn(weapon?.class ?? null, skills, toggles, registry)
+  const best = { rawPercent: null as { label: string; percent: number } | null, defensePercent: null as { label: string; percent: number } | null }
   for (const b of on.filter((x) => x.source === 'kinsect')) {
     for (const e of b.effects) {
-      if (e.type !== 'rawPercent' || typeof e.value !== 'number' || !needsMet(e, ids)) continue
-      if (!best || e.value > best.percent) best = { label: b.label, percent: e.value }
+      if ((e.type !== 'rawPercent' && e.type !== 'defensePercent') || typeof e.value !== 'number' || !needsMet(e, ids)) continue
+      const cur = best[e.type]
+      if (!cur || e.value > cur.percent) best[e.type] = { label: b.label, percent: e.value }
     }
   }
-  return best
+  const combos: KinsectCombo[] = []
+  for (const [kind, hit] of [['raw', best.rawPercent], ['defense', best.defensePercent]] as const) {
+    if (!hit) continue
+    const existing = combos.find((c) => c.label === hit.label)
+    if (existing) existing[kind] = hit.percent
+    else combos.push({ label: hit.label, raw: kind === 'raw' ? hit.percent : null, defense: kind === 'defense' ? hit.percent : null })
+  }
+  return combos
 }
+
+/** "Triple Up: +25% raw, +8% defense", or "No combination active". */
+export const kinsectText = (combos: readonly KinsectCombo[]): string =>
+  combos.length === 0
+    ? 'No combination active'
+    : combos
+        .map((c) => `${c.label}: ${[c.raw !== null && `+${c.raw}% raw`, c.defense !== null && `+${c.defense}% defense`].filter(Boolean).join(', ')}`)
+        .join('; ')
 
 /** An effect of an active buff, resolved for the buff's tier: v is a signed amount (add types) or a factor (mult types). */
 interface Active {
   type: EffectType
   group: string
   element?: string
+  source: BuffSource
   v: number
 }
 
-function activeEffects(weapon: Weapon, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
-  const { on, ids } = buffsOn(weapon, skills, toggles, registry)
+function activeEffects(weaponClass: string | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
+  const { on, ids } = buffsOn(weaponClass, skills, toggles, registry)
   const out: Active[] = []
   for (const b of on) {
     const tier = tierOf(b, skills)
@@ -183,7 +218,7 @@ function activeEffects(weapon: Weapon, skills: SkillTotals, toggles: DamageToggl
       if (!needsMet(e, ids)) continue
       const mode = EFFECT_TYPES[e.type]
       if (mode === 'flag') {
-        out.push({ type: e.type, group: e.group, v: 1 })
+        out.push({ type: e.type, group: e.group, source: b.source, v: 1 })
         continue
       }
       // A negative tier -n is the exact inverse of tier n.
@@ -191,7 +226,7 @@ function activeEffects(weapon: Weapon, skills: SkillTotals, toggles: DamageToggl
       if (amount === undefined) continue
       const inverse = tier !== null && tier < 0
       const v = mode === 'add' ? (inverse ? -amount : amount) : inverse ? 1 / (1 + amount / 100) : 1 + amount / 100
-      out.push({ type: e.type, group: e.group, element: e.element, v })
+      out.push({ type: e.type, group: e.group, element: e.element, source: b.source, v })
     }
   }
   return out
@@ -227,7 +262,7 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
   if (r0 === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
   if (hunterTypeOfClass(weapon.class) !== 'blade') return { ok: false, reason: 'Gunner damage is not modeled yet.', trueRaw: r0 }
 
-  const active = activeEffects(weapon, skills, toggles, registry)
+  const active = activeEffects(weapon.class, skills, toggles, registry)
 
   const bar = hasFlag(active, 'sharpnessPlus') ? 'plus' : 'base'
   const points = weapon.sharpness?.[bar]
@@ -277,5 +312,47 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
     instances,
     awakenLocked: weapon.awaken !== null && !awakenActive,
     weaknessExploit: hasFlag(active, 'weaknessExploit'),
+  }
+}
+
+export interface DefenseInput {
+  /** Armor defense plus the weapon's defense bonus. */
+  base: number
+  /** The equipped weapon's class, or null: songs and kinsect buffs need a weapon. */
+  weaponClass: string | null
+  skills: SkillTotals
+  toggles: DamageToggles
+}
+
+export interface DefenseResult {
+  base: number
+  /** Product of the defensePercent groups. */
+  percentFactor: number
+  /** Sum of the defenseFlat groups. */
+  flatTotal: number
+  /** base * percentFactor + flatTotal. */
+  preSong: number
+  /** Product of the songDefense groups. */
+  songFactor: number
+  total: number
+  /** Some skill gives a defense effect (so a build with only such a skill still shows a number). */
+  fromSkills: boolean
+}
+
+/** pre = base * percent groups + flat groups; total = pre * song. Resistances are not touched. */
+export function calculateDefense({ base, weaponClass, skills, toggles }: DefenseInput, registry: Registry = BUFFS): DefenseResult {
+  const active = activeEffects(weaponClass, skills, toggles, registry)
+  const percentFactor = combine(active, 'defensePercent')
+  const flatTotal = combine(active, 'defenseFlat')
+  const songFactor = combine(active, 'songDefense')
+  const preSong = base * percentFactor + flatTotal
+  return {
+    base,
+    percentFactor,
+    flatTotal,
+    preSong,
+    songFactor,
+    total: preSong * songFactor,
+    fromSkills: active.some((e) => e.source === 'skill' && EFFECT_AREA[e.type] === 'defense'),
   }
 }

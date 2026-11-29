@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { defenseView } from '@/lib/defenseView'
+import { defenseView, formatDefense } from '@/lib/defenseView'
 import { efeSummary, efrSummary } from '@/lib/damageView'
 import { skillRows, summarizeSkills, summaryChips } from '@/lib/skillBar'
 import { cn } from '@/lib/utils'
@@ -16,7 +16,7 @@ const CHIP = {
 export function MobileSummary({ b, dmg }: { b: ReturnType<typeof useBuild>; dmg: DamageState }) {
   const rows = useMemo(() => skillRows(b.derived.skills, b.ctx.data.skills), [b.derived.skills, b.ctx.data.skills])
   const chips = summaryChips(rows)
-  const d = defenseView(b.derived, b.build.armorLevel)
+  const d = defenseView(b.derived, b.build.armorLevel, dmg.defense)
   const stat = (label: string, value: string) => (
     <div className="rounded-lg border bg-card px-3 py-2">
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
@@ -26,7 +26,7 @@ export function MobileSummary({ b, dmg }: { b: ReturnType<typeof useBuild>; dmg:
   return (
     <div className="mb-3 space-y-2 lg:hidden">
       <div className="grid grid-cols-3 gap-2">
-        {stat('Defense', d.hasAnything ? String(d.total) : '-')}
+        {stat('Defense', d.hasAnything ? formatDefense(d.total) : '-')}
         {stat('Slots', `${b.totals.used}/${b.totals.capacity}`)}
         {stat('Active', String(summarizeSkills(rows).active))}
       </div>

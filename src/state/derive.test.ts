@@ -29,20 +29,20 @@ const worn = [
 describe('deriveBuild', () => {
   it('empty build', () => {
     const d = deriveBuild(emptyBuild(), ctx)
-    expect(d).toMatchObject({ weapon: null, skills: [], armorDefense: 0, totalDefense: 0, maxDefenseFallbackCount: 0 })
+    expect(d).toMatchObject({ weapon: null, skills: [], armorDefense: 0, baseDefense: 0, maxDefenseFallbackCount: 0 })
     expect(d.slotUsage.weapon).toEqual({ used: 0, free: 0, ok: true })
   })
 
   it('defense at normal level, with and without a weapon bonus', () => {
     const d = deriveBuild(build([...worn]), ctx)
-    expect(d).toMatchObject({ armorDefense: 30, weaponDefenseBonus: 0, totalDefense: 30, maxDefenseFallbackCount: 0 })
+    expect(d).toMatchObject({ armorDefense: 30, weaponDefenseBonus: 0, baseDefense: 30, maxDefenseFallbackCount: 0 })
     const w = deriveBuild(build([...worn, { type: 'setWeapon', weapon: { kind: 'data', weaponId: 100 } }]), ctx)
-    expect(w).toMatchObject({ armorDefense: 30, weaponDefenseBonus: 7, totalDefense: 37 })
+    expect(w).toMatchObject({ armorDefense: 30, weaponDefenseBonus: 7, baseDefense: 37 })
   })
 
   it('defense at max level, null maxDefense falls back to defense and is counted', () => {
     const s = build([...worn, { type: 'setArmorLevel', level: 'max' }, { type: 'setWeapon', weapon: { kind: 'data', weaponId: 100 } }])
-    expect(deriveBuild(s, ctx)).toMatchObject({ armorDefense: 70, totalDefense: 77, maxDefenseFallbackCount: 1 })
+    expect(deriveBuild(s, ctx)).toMatchObject({ armorDefense: 70, baseDefense: 77, maxDefenseFallbackCount: 1 })
   })
 
   it('treats a null weapon defenseBonus as 0', () => {

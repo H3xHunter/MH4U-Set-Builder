@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { validateGameData } from '@/data/validate'
 import { DATA_FILES } from '@/data/load'
 import { applyAction, emptyBuild, type Action, type BuildContext } from './build'
+import { DEFAULT_TOGGLES } from '@/lib/damage'
+import { deriveDefense } from './damage'
 import { deriveBuild } from './derive'
 
 const raw = Object.fromEntries(
@@ -52,9 +54,11 @@ describe('end to end on the real data', () => {
   })
 
   it('defense and resistances', () => {
-    expect(d).toMatchObject({ armorDefense: 38, weaponDefenseBonus: 20, totalDefense: 58, maxDefenseFallbackCount: 0 })
+    // Default total: 58 + Armorcharm 12 + Armortalon 18 (the items are on by default).
+    expect(deriveDefense(d, DEFAULT_TOGGLES).total).toBe(88)
+    expect(d).toMatchObject({ armorDefense: 38, weaponDefenseBonus: 20, baseDefense: 58, maxDefenseFallbackCount: 0 })
     expect(d.resistances).toEqual({ fire: 0, water: -4, thunder: -3, ice: 2, dragon: -1 })
     const max = deriveBuild(applyAction(state, { type: 'setArmorLevel', level: 'max' }, ctx), ctx)
-    expect(max).toMatchObject({ armorDefense: 348, totalDefense: 368 })
+    expect(max).toMatchObject({ armorDefense: 348, baseDefense: 368 })
   })
 })

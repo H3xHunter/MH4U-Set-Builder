@@ -27,8 +27,12 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
 - **Every skill buff has a toggle, default on**, so a skill can be switched off in the calculation only (the build does not
   change). A skill that is switched off contributes none of its effects, flags included: Handicraft or Edgemaster off means
   the base sharpness bar; Tenderizer or Brutality off removes the weakness-exploit flag; Awaken off locks the awaken element.
-- **Defaults:** Powercharm and Powertalon on (players always carry them), every skill on, Challenger (raged monster) on, songs
-  and kinsect buffs on. Any other item would default off.
+- **Defaults:** Powercharm, Powertalon, Armorcharm and Armortalon on (players always carry them), every plain skill on,
+  Challenger (raged monster) on, songs and kinsect buffs on. The conditional skills (Adrenaline, Fortify, Pro Dirty Fencer)
+  default off. Any other item would default off.
+- **One buff, one state:** a buff shows in every Buffs card section where it has effects (decided by its effect types, see
+  `EFFECT_AREA`), and the same id is the same toggle in each: switching Adrenaline in the Attack section also switches it in
+  the Defense section.
 - A skill effect's `value` is per positive tier. A negative tier `-n` uses the value of tier `n` inverted: negated for an
   add type, divided for a mult type (percent `p` is the factor `1 + p/100`). Negative tiers are never written as separate numbers.
 - **Groups:** inside a group (per effect type) the best positive value wins and the worst negative one still applies on top.
@@ -50,8 +54,11 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
 | `songElement` | mult (percent) | final element multiplier |
 | `statusPercent` | mult (percent) | multiplies a status value (nothing else touches it) |
 | `awaken`, `sharpnessPlus`, `weaknessExploit` | flag | no value |
+| `defensePercent` | mult (percent) | multiplies base defense (armor + weapon bonus) |
+| `defenseFlat` | add | added to defense, after `defensePercent` |
+| `songDefense` | mult (percent) | final defense multiplier |
 
-Defense types will be added later: add the type to `EFFECT_TYPES` and use it in `damage.ts`.
+Every type is also listed in `EFFECT_AREA` (attack or defense), which decides the Buffs card section.
 
 ### How to add a buff
 
@@ -77,7 +84,8 @@ no longer has it (Handicraft switched off).
   is not available shows its reason and the true raw if it can be computed.
 - **Buffs card:** an "Attack" section with Skills (the ones the build provides, named by the tier reached), Items, Songs
   (Hunting Horn; the note says songs are not yet limited to the horn's notes) and Kinsect (Insect Glaive; the active combination
-  as text). "Reset buffs" returns every toggle to its default. A Defense section is added later next to Attack.
+  as text, such as "Triple Up: +25% raw, +8% defense", "Red + White: +20% raw", "White + Orange: +6% defense" or "No combination active"). "Reset buffs" returns every toggle to its default. Below it, a "Defense" section with the buffs that have defense effects (Defense skill, Adrenaline, Fortify, Armorcharm and
+  Armortalon, the horn songs, the kinsect buffs).
 - **Weapon picker:** a "True" column after Attack shows `attack / class multiplier` (an integer) for every class; on narrow screens the row's second line shows "True 240".
 - **Mobile summary:** EFR and EFE (the shown value of each instance, "Status " before a status value, " / " between two,
   an en dash when unavailable) next to the defense total.
@@ -94,7 +102,35 @@ no longer has it (Handicraft switched off).
   10 points: +20) share one group; Powercharm +6 and Powertalon +9 (toggles, on by default); Challenger (tree 26: 10 points
   +10, 15 points +25) while "Raged monster" is on.
 - Kinsect (Insect Glaive only; Red, White, Orange toggles, default on): all three ("Triple Up") +25%; else Red + White +20%; else nothing.
-- Horn songs (Hunting Horn only, encore always assumed): Attack Up S +15% and L +20% (best wins), Affinity Up +20 points, Element Up +20%.
+- Horn songs (Hunting Horn only, encore always assumed): "Attack and Defense Up" S +15% and L +20% (best wins; the ids stay `song:attack-s` and `song:attack-l`), Affinity Up +20 points, Element Up +20%.
+
+- Low-health and death-count raw bonuses (percent groups, so they multiply with each other and with the kinsect group):
+  Adrenaline +2 (tree 46, 15 points) +30% in group "low-health"; Fortify (tree 96) fainted once +10% / twice +20% and Pro Dirty
+  Fencer (tree 139) 1 death +10% / 2 deaths +21%, all in group "death-count" (best wins). All toggles default off.
+
+## Defense
+
+Source of every number: **the owner, MH4U in-game.** Resistances are not touched by any of these buffs.
+
+- `base = armor defense + weapon defense bonus`
+- `pre = base * product(defensePercent groups) + sum(defenseFlat groups)`
+- `total = pre * songDefense`. Damage reduction (80 / (80 + defense)) uses this total.
+- Percent groups multiply with each other; inside a group the best positive wins and a negative tier applies on top. A
+  negative tier is the exact inverse of its positive tier.
+- Entries (all in `buffRegistry.ts`):
+  - Defense skill (tree 32): flat +10 / +15 / +20 / +25 by tier, negative tiers the inverse. Toggle, default on.
+  - Adrenaline (tree 46): 10 points (Adrenaline +1) flat +40; 15 points (Adrenaline +2) flat +45 and raw +30%. Toggle,
+    default off, "health below 40%". The -10 tier (Worrywart) is not an inverse and is not modeled.
+  - Fortify (tree 96, 10 points): two bullets, default off. Fainted once: raw +10%, defense +15%. Fainted twice: raw +20%,
+    defense +30%. Both on: the stronger one in each group.
+  - Pro Dirty Fencer (tree 139, 10 points): 1 death raw +10%, 2 deaths raw +21%, same group as Fortify's raw. No defense effect.
+  - Armorcharm flat +12 and Armortalon flat +18 (separate groups, so they add to +30). Items, default on.
+  - Horn songs: "Attack and Defense Up" S +15% and L +20% as `songDefense`, best wins; same toggle as the attack effect.
+  - Kinsect (Insect Glaive): White + Orange `defensePercent` +6%; Triple Up +8% (one best-wins group).
+- The Defense card shows the total with up to one decimal (an exact integer without ".0") and a breakdown of base, percent
+  factor, flat sum and song factor. The in-game rounding of a fractional defense is unverified.
+- Armorcharm and Armortalon are on by default, so the default total is 30 above armor plus weapon bonus. An empty build still
+  shows "-".
 
 ## Affinity and crit
 
@@ -136,6 +172,9 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 
 - **Status Crit (tree 131)** is not modeled: it needs values from the owner, including how it relates to affinity.
 - **Gloves Off (tree 25)** and the other skills whose descriptions give no numbers are not modeled.
+- **Worrywart** (tree 46, -10 points) is not modeled: it is not an inverse of Adrenaline.
+- **Wrath Awoken** (tree 5) and **Felyne Heroics** will join the "low-health" raw group in a later slice.
+- **Defense rounding:** the in-game rounding of a fractional defense is unverified; the card shows up to one decimal.
 
 ## Assumptions (not confirmed by the owner)
 
@@ -147,4 +186,4 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 5. Element damage is floored at 0 (a negative (Ele) Atk tier on a very low element value could otherwise go negative).
 6. The default sharpness color is the highest one; the real gauge position is a user choice.
 7. Gunners get no result, elements included.
-8. Kinsect combinations other than Red + White + Orange and Red + White give nothing (for example Orange alone).
+8. Kinsect combinations other than the three in the registry (Triple Up, Red + White, White + Orange) give nothing (for example Orange alone).

@@ -1,6 +1,8 @@
 import type { DerivedBuild } from '@/state/derive'
 import type { BuildState } from '@/state/build'
 
+import type { DefenseResult } from './damage'
+import { formatFactor } from './damageView'
 import { formatSigned } from './skillBar'
 
 export { formatSigned }
@@ -24,13 +26,28 @@ export const FORMULA_TEXT = 'Damage taken = 80 / (80 + defense); reduction = 1 -
 
 export const formatPercent = (fraction: number, digits = 1): string => `${(fraction * 100).toFixed(digits)}%`
 
-/** Armor, weapon and skill parts of the defense total, zero parts omitted ("Armor 38 · Weapon +20 · Skills +10"). */
-export function breakdownParts(v: Pick<DefenseView, 'armor' | 'weaponBonus' | 'skillDefense'>): string[] {
+/**
+ * Defense with up to one decimal; an exact integer shows without ".0". In-game rounding of a fractional defense is
+ * unverified, so the number is shown as calculated.
+ */
+export function formatDefense(n: number): string {
+  const r = Math.round(n * 10) / 10
+  return Number.isInteger(r) ? String(r) : r.toFixed(1)
+}
+
+/**
+ * The parts of the defense total, neutral parts omitted: armor, weapon bonus, then the buffs
+ * ("Armor 38 · Weapon +20 · Percent buffs ×1.30 · Flat buffs +50 · Song ×1.20").
+ */
+export function breakdownParts(v: Pick<DefenseView, 'armor' | 'weaponBonus' | 'percentFactor' | 'flatTotal' | 'songFactor'>): string[] {
   const parts = []
-  if (v.armor !== 0) parts.push(`Armor ${v.armor}`)
+  if (v.armor !== 0) parts.push(`Armor ${formatDefense(v.armor)}`)
   if (v.weaponBonus !== 0) parts.push(`Weapon ${formatSigned(v.weaponBonus)}`)
-  if (v.skillDefense !== 0) parts.push(`Skills ${formatSigned(v.skillDefense)}`)
-  return parts.length > 0 ? parts : ['Armor 0']
+  if (parts.length === 0) parts.push('Armor 0')
+  if (v.percentFactor !== 1) parts.push(`Percent buffs ×${formatFactor(v.percentFactor)}`)
+  if (v.flatTotal !== 0) parts.push(`Flat buffs ${formatSigned(v.flatTotal)}`)
+  if (v.songFactor !== 1) parts.push(`Song ×${formatFactor(v.songFactor)}`)
+  return parts
 }
 
 export const RESISTANCE_KEYS = [
@@ -42,12 +59,13 @@ export const RESISTANCE_KEYS = [
 ] as const
 
 export interface DefenseView {
-  /** Armor defense + weapon bonus + Defense skill. */
+  /** (armor + weapon bonus) * percent buffs + flat buffs, times the song factor (see calculateDefense). */
   total: number
   armor: number
   weaponBonus: number
-  /** Flat defense from the Defense skill's active tier. */
-  skillDefense: number
+  percentFactor: number
+  flatTotal: number
+  songFactor: number
   /** False when nothing is equipped (no armor, no weapon bonus): the UI shows "-". */
   hasAnything: boolean
   /** Pieces that fell back to normal defense because the data has no max defense (only meaningful at max level). */
@@ -59,21 +77,24 @@ export interface DefenseView {
   resist: { key: (typeof RESISTANCE_KEYS)[number]['key']; label: string; name: string; value: number }[]
 }
 
-export function defenseView(derived: DerivedBuild, armorLevel: BuildState['armorLevel']): DefenseView {
+export function defenseView(derived: DerivedBuild, armorLevel: BuildState['armorLevel'], defense: DefenseResult): DefenseView {
+  // Items alone (Armorcharm and Armortalon are on by default) do not make an empty build "have" defense.
   const hasAnything =
     Object.keys(derived.skillInput.pieces).length > 0 ||
     derived.weaponDefenseBonus !== 0 ||
-    derived.skillDefense !== 0 ||
+    defense.fromSkills ||
     Object.values(derived.skillResistances).some((v) => v !== 0)
   return {
-    total: derived.totalDefense,
+    total: defense.total,
     armor: derived.armorDefense,
     weaponBonus: derived.weaponDefenseBonus,
-    skillDefense: derived.skillDefense,
+    percentFactor: defense.percentFactor,
+    flatTotal: defense.flatTotal,
+    songFactor: defense.songFactor,
     hasAnything,
     fallbackCount: armorLevel === 'max' ? derived.maxDefenseFallbackCount : 0,
-    reduction: hasAnything ? damageReduction(derived.totalDefense) : null,
-    taken: hasAnything ? damageTaken(derived.totalDefense) : null,
+    reduction: hasAnything ? damageReduction(defense.total) : null,
+    taken: hasAnything ? damageTaken(defense.total) : null,
     resist: RESISTANCE_KEYS.map((r) => ({ ...r, value: derived.totalResistances[r.key] })),
   }
 }

@@ -2,13 +2,14 @@ import { Check } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Section } from '@/components/layout/Section'
 import { Button } from '@/components/ui/button'
-import type { BuffSource } from '@/lib/buffRegistry'
+import type { BuffArea, BuffSource } from '@/lib/buffRegistry'
+import { kinsectText } from '@/lib/damage'
 import { cn } from '@/lib/utils'
 import type { DamageState } from '@/state/useDamageControls'
 
 const SOURCE_TITLE: Record<BuffSource, string> = { skill: 'Skills', item: 'Items', song: 'Songs', kinsect: 'Kinsect' }
 
-/** One area of the Buffs card ("Attack" now; a "Defense" section can sit next to it later). */
+/** One area of the Buffs card. */
 function BuffSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
@@ -40,44 +41,53 @@ function Bullet({ label, on, onChange }: { label: string; on: boolean; onChange:
   )
 }
 
+/** The toggleable buffs of one area, by source. The same buff id is the same state wherever it shows. */
+function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
+  const groups = dmg.groups
+    .map((g) => ({ source: g.source, buffs: g.buffs.filter((b) => b.areas.includes(area)) }))
+    .filter((g) => g.buffs.length > 0)
+  return (
+    <>
+      {groups.map((g) => (
+        <div key={g.source}>
+          <h4 className="mb-1 text-xs font-semibold">{SOURCE_TITLE[g.source]}</h4>
+          {g.source === 'song' && <p className="mb-1 text-xs text-muted-foreground">Songs are not yet limited to the horn&apos;s notes.</p>}
+          <ul className="space-y-1">
+            {g.buffs.map((buff) => (
+              <li key={buff.id}>
+                <Bullet
+                  label={buff.condition ? `${buff.label}: ${buff.condition}` : buff.label}
+                  on={dmg.toggles[buff.id] ?? buff.default}
+                  onChange={(on) => dmg.setToggle(buff.id, on)}
+                />
+              </li>
+            ))}
+          </ul>
+          {g.source === 'kinsect' && <p className="mt-1 text-xs text-muted-foreground">{kinsectText(dmg.kinsect)}</p>}
+        </div>
+      ))}
+    </>
+  )
+}
+
 export function BuffsCard({ dmg }: { dmg: DamageState }) {
   return (
     <Section
       title="Buffs"
       aside={
-        dmg.weapon && (
-          <Button type="button" variant="outline" size="xs" onClick={dmg.reset}>
-            Reset buffs
-          </Button>
-        )
+        <Button type="button" variant="outline" size="xs" onClick={dmg.reset}>
+          Reset buffs
+        </Button>
       }
     >
-      {!dmg.weapon ? (
-        <p className="text-sm text-muted-foreground">Equip a weapon to see buffs.</p>
-      ) : (
+      <div className="space-y-4">
         <BuffSection title="Attack">
-          {dmg.groups.map((g) => (
-            <div key={g.source}>
-              <h4 className="mb-1 text-xs font-semibold">{SOURCE_TITLE[g.source]}</h4>
-              {g.source === 'song' && <p className="mb-1 text-xs text-muted-foreground">Songs are not yet limited to the horn&apos;s notes.</p>}
-              <ul className="space-y-1">
-                {g.buffs.map((buff) => (
-                  <li key={buff.id}>
-                    <Bullet
-                      label={buff.condition ? `${buff.label}: ${buff.condition}` : buff.label}
-                      on={dmg.toggles[buff.id] ?? buff.default}
-                      onChange={(on) => dmg.setToggle(buff.id, on)}
-                    />
-                  </li>
-                ))}
-              </ul>
-              {g.source === 'kinsect' && (
-                <p className="mt-1 text-xs text-muted-foreground">{dmg.kinsect ? `${dmg.kinsect.label} +${dmg.kinsect.percent}% raw` : 'No combination active'}</p>
-              )}
-            </div>
-          ))}
+          {dmg.weapon ? <AreaBuffs dmg={dmg} area="attack" /> : <p className="text-sm text-muted-foreground">Equip a weapon to see attack buffs.</p>}
         </BuffSection>
-      )}
+        <BuffSection title="Defense">
+          <AreaBuffs dmg={dmg} area="defense" />
+        </BuffSection>
+      </div>
     </Section>
   )
 }
