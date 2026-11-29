@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
 import { mkWeapon } from '@/state/fixtures'
-import { BUFF_ID_PATTERN, BUFFS, EFFECT_TYPES, type Buff } from './buffRegistry'
+import { BUFF_ID_PATTERN, BUFFS, buffAreas, EFFECT_AREA, EFFECT_TYPES, type Buff } from './buffRegistry'
 import { calculateDamage, defaultToggles, DEFAULT_TOGGLES, listToggles, parseToggles } from './damage'
 
 const data = loadRealData()
@@ -32,11 +32,19 @@ describe('registry integrity', () => {
     }
   })
 
-  it('every skill tier has a value (a negative tier uses the value of its positive tier)', () => {
+  it('skill values: only listed tiers, a negative tier has its positive value, and every tier gets some value', () => {
     for (const b of BUFFS.filter((x) => x.skill)) {
-      for (const e of b.effects.filter((x) => EFFECT_TYPES[x.type] !== 'flag')) {
+      const tiers = b.skill?.tiers ?? []
+      const valued = b.effects.filter((x) => EFFECT_TYPES[x.type] !== 'flag')
+      for (const e of valued) {
         expect(typeof e.value, `${b.id} ${e.type}`).toBe('object')
-        for (const t of b.skill?.tiers ?? []) expect((e.value as Record<number, number>)[Math.abs(t)], `${b.id} ${e.type} tier ${t}`).toBeTypeOf('number')
+        const values = e.value as Record<number, number>
+        for (const k of Object.keys(values).map(Number)) expect(tiers, `${b.id} ${e.type} value at ${k}`).toContain(k)
+        for (const t of tiers.filter((x) => x < 0)) expect(values[-t], `${b.id} ${e.type} negative tier ${t}`).toBeTypeOf('number')
+      }
+      // A tier with no value in any effect (and no flag) would do nothing.
+      if (valued.length > 0 && valued.length === b.effects.length) {
+        for (const t of tiers) expect(valued.some((e) => (e.value as Record<number, number>)[Math.abs(t)] !== undefined), `${b.id} tier ${t}`).toBe(true)
       }
     }
   })
@@ -85,9 +93,18 @@ describe('registry integrity', () => {
     ).toEqual(['Attack', 'Edgemaster', 'Spirit', 'Expert', 'Brutality', 'Elemental', 'Amplify', 'Arcana', 'FreeElemnt', 'Handicraft', 'Tenderizer', 'Status'])
   })
 
-  it('defaults: Powercharm, Powertalon, every skill, songs and kinsect on; combinations have no toggle', () => {
-    expect(DEFAULT_TOGGLES).toMatchObject({ 'item:powercharm': true, 'item:powertalon': true, 'skill:challenger': true, 'song:attack-l': true, 'kinsect:orange': true })
-    for (const b of BUFFS.filter((x) => x.skill)) expect(DEFAULT_TOGGLES[b.id], b.id).toBe(true)
+  it('defaults: the four items, songs, kinsect, Challenger and the plain skills on; the conditional skills off', () => {
+    expect(DEFAULT_TOGGLES).toMatchObject({
+      'item:powercharm': true,
+      'item:powertalon': true,
+      'item:armorcharm': true,
+      'item:armortalon': true,
+      'skill:challenger': true,
+      'song:attack-l': true,
+      'kinsect:orange': true,
+    })
+    const OFF = ['skill:adrenaline', 'skill:fortify-1', 'skill:fortify-2', 'skill:dirty-fencer-1', 'skill:dirty-fencer-2']
+    for (const b of BUFFS.filter((x) => x.skill)) expect(DEFAULT_TOGGLES[b.id], b.id).toBe(!OFF.includes(b.id))
     expect(Object.keys(DEFAULT_TOGGLES)).not.toContain('kinsect:triple')
     expect(DEFAULT_TOGGLES).toEqual(defaultToggles())
   })
@@ -164,21 +181,22 @@ describe('parseToggles', () => {
 
 describe('listToggles', () => {
   const ids = (g: ReturnType<typeof listToggles>[number]) => g.buffs.map((b) => b.id)
+  const ITEMS = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon']
 
   it('Great Sword: items only; Challenger appears once the skill has a tier', () => {
     const gs = real(5014)
-    expect(listToggles(gs, {}).map((g) => [g.source, ids(g)])).toEqual([['item', ['item:powercharm', 'item:powertalon']]])
+    expect(listToggles(gs, {}).map((g) => [g.source, ids(g)])).toEqual([['item', ITEMS]])
     expect(listToggles(gs, { 26: 9 }).map((g) => g.source)).toEqual(['item'])
     const withChallenger = listToggles(gs, { 26: 10 })
     expect(withChallenger.map((g) => g.source)).toEqual(['skill', 'item'])
-    expect(withChallenger[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger', condition: 'raged monster', default: true }])
-    expect(withChallenger[1].buffs.map((b) => b.default)).toEqual([true, true])
+    expect(withChallenger[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger', condition: 'raged monster', default: true, areas: ['attack'] }])
+    expect(withChallenger[1].buffs.map((b) => b.default)).toEqual([true, true, true, true])
   })
 
   it('Hunting Horn: items and the four songs', () => {
     const h = real(5984)
     expect(listToggles(h, {}).map((g) => [g.source, ids(g)])).toEqual([
-      ['item', ['item:powercharm', 'item:powertalon']],
+      ['item', ITEMS],
       ['song', ['song:attack-s', 'song:attack-l', 'song:affinity', 'song:element']],
     ])
   })
@@ -186,13 +204,47 @@ describe('listToggles', () => {
   it('Insect Glaive: items and the three kinsect toggles, not the hidden combinations', () => {
     const ig = mkWeapon(1, 0, { class: 'Insect Glaive', attack: 744, sharpness: WHITE })
     expect(listToggles(ig, {}).map((g) => [g.source, ids(g)])).toEqual([
-      ['item', ['item:powercharm', 'item:powertalon']],
+      ['item', ITEMS],
       ['kinsect', ['kinsect:red', 'kinsect:white', 'kinsect:orange']],
     ])
     expect(listToggles(real(6746), {}).map((g) => g.source)).toEqual(['item', 'kinsect'])
   })
 
-  it('a gunner still lists the items', () => {
+  it('a gunner still lists the items; no weapon lists the items and skills but no song or kinsect', () => {
     expect(listToggles(mkWeapon(1, 0, { class: 'Bow' }), {}).map((g) => g.source)).toEqual(['item'])
+    expect(listToggles(null, { 46: 15 }).map((g) => [g.source, ids(g)])).toEqual([['skill', ['skill:adrenaline']], ['item', ITEMS]])
+  })
+
+  it('every entry says which sections it shows in', () => {
+    const all = listToggles(real(5984), { 32: 20, 46: 15, 96: 10, 139: 10, 31: 20 }).flatMap((g) => g.buffs)
+    const areas = Object.fromEntries(all.map((b) => [b.id, b.areas]))
+    expect(areas['skill:defense']).toEqual(['defense'])
+    expect(areas['skill:attack']).toEqual(['attack'])
+    expect(areas['skill:adrenaline']).toEqual(['attack', 'defense'])
+    expect(areas['skill:fortify-1']).toEqual(['attack', 'defense'])
+    expect(areas['skill:dirty-fencer-2']).toEqual(['attack'])
+    expect(areas['item:powercharm']).toEqual(['attack'])
+    expect(areas['item:armorcharm']).toEqual(['defense'])
+    expect(areas['song:attack-s']).toEqual(['attack', 'defense'])
+    expect(areas['song:affinity']).toEqual(['attack'])
+  })
+})
+
+describe('buffAreas', () => {
+  const area = (id: string) => buffAreas(BUFFS.find((b) => b.id === id) as Buff)
+  it('comes from the effect types', () => {
+    expect(area('skill:defense')).toEqual(['defense'])
+    expect(area('skill:edgemaster')).toEqual(['attack'])
+    expect(area('item:armortalon')).toEqual(['defense'])
+    expect(area('skill:adrenaline')).toEqual(['attack', 'defense'])
+  })
+
+  it('the kinsect toggles belong to the sections of the combinations that need them', () => {
+    for (const id of ['kinsect:red', 'kinsect:white', 'kinsect:orange']) expect(area(id), id).toEqual(['attack', 'defense'])
+  })
+
+  it('every effect type is classified, and a buff with effects is in at least one section', () => {
+    expect(Object.keys(EFFECT_AREA).sort()).toEqual(Object.keys(EFFECT_TYPES).sort())
+    for (const b of BUFFS.filter((x) => x.toggle)) expect(buffAreas(b).length, b.id).toBeGreaterThan(0)
   })
 })

@@ -3,8 +3,9 @@
  * SOURCE: every number comes from the project owner's in-game knowledge of MH4U (docs/damage-model.md), not from the
  * database. Do not "correct" a value without the owner.
  *
- * Every skill buff has a toggle (default on) so a skill can be switched off in the calculation only. Powercharm and
- * Powertalon default on (players always carry them); other items would default off.
+ * Every skill buff has a toggle so a skill can be switched off in the calculation only. They default on, except the
+ * conditional ones (Adrenaline, Fortify, Pro Dirty Fencer), which default off. Powercharm, Powertalon, Armorcharm and
+ * Armortalon default on (players always carry them); any other item would default off.
  *
  * IDS ARE A STORAGE FORMAT: toggle states will be saved by buff id. NEVER rename or reuse an id; to retire a buff,
  * delete the entry and leave its id unused. Ids match /^[a-z0-9:_.-]{1,64}$/.
@@ -28,7 +29,11 @@ export const BUFF_SOURCES: readonly BuffSource[] = ['skill', 'item', 'song', 'ki
  *   songElement      percent, final element multiplier
  *   statusPercent    percent, multiplies a status value (the only thing that touches it)
  *   awaken, sharpnessPlus, weaknessExploit   flags, no value
- * 'add' types sum their groups; 'mult' types multiply them. To add a type: add it here and use it in damage.ts.
+ *   defensePercent   percent, multiplies base defense (armor + weapon bonus)
+ *   defenseFlat      adds to defense (after defensePercent)
+ *   songDefense      percent, final defense multiplier
+ * 'add' types sum their groups; 'mult' types multiply them. To add a type: add it here (and to EFFECT_SECTION) and use it
+ * in damage.ts.
  */
 export const EFFECT_TYPES = {
   rawPercent: 'mult',
@@ -43,8 +48,31 @@ export const EFFECT_TYPES = {
   awaken: 'flag',
   sharpnessPlus: 'flag',
   weaknessExploit: 'flag',
+  defensePercent: 'mult',
+  defenseFlat: 'add',
+  songDefense: 'mult',
 } as const
 export type EffectType = keyof typeof EFFECT_TYPES
+
+/** Which section of the Buffs card an effect type belongs to (every type must be listed). */
+export type BuffArea = 'attack' | 'defense'
+export const EFFECT_AREA: Record<EffectType, BuffArea> = {
+  rawPercent: 'attack',
+  rawFlat: 'attack',
+  songRaw: 'attack',
+  affinityAdd: 'attack',
+  elementPercent: 'attack',
+  elementMult: 'attack',
+  elementFlat: 'attack',
+  songElement: 'attack',
+  statusPercent: 'attack',
+  awaken: 'attack',
+  sharpnessPlus: 'attack',
+  weaknessExploit: 'attack',
+  defensePercent: 'defense',
+  defenseFlat: 'defense',
+  songDefense: 'defense',
+}
 
 /** Value per POSITIVE tier threshold. A negative tier -n uses the value of tier n, inverted (negated or divided). */
 export type TierValues = Readonly<Record<number, number>>
@@ -205,6 +233,58 @@ export const BUFFS: readonly Buff[] = [
     toggle: { default: true },
     effects: [{ type: 'statusPercent', group: 'status-pct', value: { 10: 12.5, 15: 25 } }],
   },
+
+  // Skills: defense and low-health / death-count attack (the owner's values)
+  {
+    id: 'skill:defense',
+    label: 'Defense',
+    source: 'skill',
+    skill: { tree: 32, tiers: [-20, -15, -10, 10, 15, 20, 25] },
+    toggle: { default: true },
+    effects: [{ type: 'defenseFlat', group: 'defense-flat:skill', value: { 10: 10, 15: 15, 20: 20, 25: 25 } }],
+  },
+  // Worrywart (the -10 tier) is not an inverse of Adrenaline and is not modeled.
+  {
+    id: 'skill:adrenaline',
+    label: 'Adrenaline',
+    source: 'skill',
+    skill: { tree: 46, tiers: [10, 15] },
+    toggle: { default: false, condition: 'health below 40%' },
+    effects: [
+      { type: 'defenseFlat', group: 'defense-flat:adrenaline', value: { 10: 40, 15: 45 } },
+      { type: 'rawPercent', group: 'raw-pct:low-health', value: { 15: 30 } },
+    ],
+  },
+  // Fortify and Pro Dirty Fencer: one bullet per death count; the raw bonuses share one best-wins group.
+  ...[
+    { n: 1, when: 'fainted once', raw: 10, def: 15 },
+    { n: 2, when: 'fainted twice', raw: 20, def: 30 },
+  ].map(
+    ({ n, when, raw, def }): Buff => ({
+      id: `skill:fortify-${n}`,
+      label: 'Fortify',
+      source: 'skill',
+      skill: { tree: 96, tiers: [10] },
+      toggle: { default: false, condition: when },
+      effects: [
+        { type: 'rawPercent', group: 'raw-pct:death-count', value: { 10: raw } },
+        { type: 'defensePercent', group: 'defense-pct:fortify', value: { 10: def } },
+      ],
+    }),
+  ),
+  ...[
+    { n: 1, when: '1 death', raw: 10 },
+    { n: 2, when: '2 deaths', raw: 21 },
+  ].map(
+    ({ n, when, raw }): Buff => ({
+      id: `skill:dirty-fencer-${n}`,
+      label: 'Pro Dirty Fencer',
+      source: 'skill',
+      skill: { tree: 139, tiers: [10] },
+      toggle: { default: false, condition: when },
+      effects: [{ type: 'rawPercent', group: 'raw-pct:death-count', value: { 10: raw } }],
+    }),
+  ),
   eleAtk('fire-atk', 79, 'Fire'),
   eleAtk('water-atk', 80, 'Water'),
   eleAtk('thunder-atk', 81, 'Thunder'),
@@ -227,22 +307,43 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'rawFlat', group: 'raw-flat:powertalon', value: 9 }],
   },
 
+  {
+    id: 'item:armorcharm',
+    label: 'Armorcharm',
+    source: 'item',
+    toggle: { default: true },
+    effects: [{ type: 'defenseFlat', group: 'defense-flat:armorcharm', value: 12 }],
+  },
+  {
+    id: 'item:armortalon',
+    label: 'Armortalon',
+    source: 'item',
+    toggle: { default: true },
+    effects: [{ type: 'defenseFlat', group: 'defense-flat:armortalon', value: 18 }],
+  },
+
   // Hunting Horn songs (encore always assumed; not restricted by horn notes)
   {
     id: 'song:attack-s',
-    label: 'Attack Up (S)',
+    label: 'Attack and Defense Up (S)',
     source: 'song',
     classes: HORN,
     toggle: { default: true },
-    effects: [{ type: 'songRaw', group: 'song:raw', value: 15 }],
+    effects: [
+      { type: 'songRaw', group: 'song:raw', value: 15 },
+      { type: 'songDefense', group: 'song:defense', value: 15 },
+    ],
   },
   {
     id: 'song:attack-l',
-    label: 'Attack Up (L)',
+    label: 'Attack and Defense Up (L)',
     source: 'song',
     classes: HORN,
     toggle: { default: true },
-    effects: [{ type: 'songRaw', group: 'song:raw', value: 20 }],
+    effects: [
+      { type: 'songRaw', group: 'song:raw', value: 20 },
+      { type: 'songDefense', group: 'song:defense', value: 20 },
+    ],
   },
   {
     id: 'song:affinity',
@@ -273,10 +374,30 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'rawPercent', group: 'raw-pct:kinsect', value: 20, needs: ['kinsect:red', 'kinsect:white'] }],
   },
   {
+    id: 'kinsect:white-orange',
+    label: 'White + Orange',
+    source: 'kinsect',
+    classes: GLAIVE,
+    effects: [{ type: 'defensePercent', group: 'defense-pct:kinsect', value: 6, needs: ['kinsect:white', 'kinsect:orange'] }],
+  },
+  {
     id: 'kinsect:triple',
     label: 'Triple Up',
     source: 'kinsect',
     classes: GLAIVE,
-    effects: [{ type: 'rawPercent', group: 'raw-pct:kinsect', value: 25, needs: ['kinsect:red', 'kinsect:white', 'kinsect:orange'] }],
+    effects: [
+      { type: 'rawPercent', group: 'raw-pct:kinsect', value: 25, needs: ['kinsect:red', 'kinsect:white', 'kinsect:orange'] },
+      { type: 'defensePercent', group: 'defense-pct:kinsect', value: 8, needs: ['kinsect:red', 'kinsect:white', 'kinsect:orange'] },
+    ],
   },
 ]
+
+/**
+ * The Buffs card sections a buff belongs to, from its effect types. A buff without effects of its own (the three kinsect
+ * toggles) belongs to the sections of the combinations that need it.
+ */
+export function buffAreas(b: Buff, registry: readonly Buff[] = BUFFS): BuffArea[] {
+  const effects = [...b.effects, ...registry.flatMap((x) => x.effects.filter((e) => e.needs?.includes(b.id)))]
+  const areas = new Set(effects.map((e) => EFFECT_AREA[e.type]))
+  return (['attack', 'defense'] as const).filter((a) => areas.has(a))
+}

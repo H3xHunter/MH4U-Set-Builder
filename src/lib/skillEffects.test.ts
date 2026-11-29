@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { SkillTree } from '@/data/types'
 import { applyAction, emptyBuild, type Action, type BuildContext } from '@/state/build'
-import { deriveBuild } from '@/state/derive'
+import { deriveDefense } from '@/state/damage'
+import { deriveBuild, type DerivedBuild } from '@/state/derive'
 import { mkArmor, mkData, mkDeco } from '@/state/fixtures'
+import { defaultToggles } from './damage'
 import {
-  DEFENSE_BY_THRESHOLD,
-  DEFENSE_TREE_ID,
   RESISTANCE_BY_THRESHOLD,
   RESISTANCE_TREES,
   skillEffects,
@@ -16,12 +16,6 @@ import { activeTier, type SkillRow } from './skills'
 describe('tables against the real data', () => {
   const data = loadRealData()
   const tree = (id: number) => data.skills.find((t) => t.id === id)
-
-  it('the Defense tree exists with that name and every table threshold is a tier', () => {
-    const t = tree(DEFENSE_TREE_ID)!
-    expect(t.name).toBe('Defense')
-    expect(t.tiers.map((x) => x.points).sort((a, b) => a - b)).toEqual(Object.keys(DEFENSE_BY_THRESHOLD).map(Number).sort((a, b) => a - b))
-  })
 
   it.each(Object.entries(RESISTANCE_TREES))('%s Res tree: id, name and thresholds match', (_element, { id, name }) => {
     const t = tree(id)!
@@ -50,14 +44,15 @@ describe('skillEffects (pure)', () => {
   const t = (...p: number[]): SkillTree['tiers'] => p.map((points) => ({ points, name: String(points), description: null }))
 
   it('a table miss contributes 0 and is recorded, never thrown', () => {
-    const e = skillEffects([row(32, 12, t(12))]) // threshold 12 is not in the table
-    expect(e.defense).toBe(0)
-    expect(e.issues).toEqual([{ treeId: 32, threshold: 12 }])
+    const e = skillEffects([row(85, 12, t(12))]) // threshold 12 is not in the table
+    expect(e.resistances.fire).toBe(0)
+    expect(e.issues).toEqual([{ treeId: 85, threshold: 12 }])
   })
 
   it('ignores other skills (Def Lock, Status Res, ...) and skills with no active tier', () => {
-    const e = skillEffects([row(62, 10, t(10)), row(4, 10, t(10)), row(32, 5, t(10))])
-    expect(e).toEqual({ defense: 0, resistances: { fire: 0, water: 0, thunder: 0, ice: 0, dragon: 0 }, issues: [] })
+    // The Defense skill (32) is a registry buff now, not a skill effect.
+    const e = skillEffects([row(62, 10, t(10)), row(4, 10, t(10)), row(32, 10, t(10)), row(85, 5, t(10))])
+    expect(e).toEqual({ resistances: { fire: 0, water: 0, thunder: 0, ice: 0, dragon: 0 }, issues: [] })
   })
 })
 
@@ -79,23 +74,27 @@ describe('deriveBuild with skill effects', () => {
   })
   const run = (c: BuildContext, actions: Action[]) => deriveBuild(actions.reduce((s, a) => applyAction(s, a, c), emptyBuild()), c)
   const wear = (id: number, slot: 'head' | 'chest' | 'arms' | 'waist' | 'legs'): Action => ({ type: 'setArmor', slot, armorId: id })
+  /** Defense with Armorcharm and Armortalon (on by default, +30) switched off, so the numbers are the skill's alone. */
+  const defense = (d: DerivedBuild) => deriveDefense(d, { ...defaultToggles(), 'item:armorcharm': false, 'item:armortalon': false })
 
   it('Defense +20 tier adds 20 at Normal and at Max', () => {
     const c = ctx([piece(1, 'head', { '32': 20 })])
     const normal = run(c, [wear(1, 'head')])
-    expect(normal).toMatchObject({ armorDefense: 10, skillDefense: 20, totalDefense: 30 })
+    expect(normal.armorDefense).toBe(10)
+    expect(defense(normal)).toMatchObject({ flatTotal: 20, total: 30 })
     const max = run(c, [wear(1, 'head'), { type: 'setArmorLevel', level: 'max' }])
-    expect(max).toMatchObject({ armorDefense: 100, skillDefense: 20, totalDefense: 120 })
+    expect(max.armorDefense).toBe(100)
+    expect(defense(max)).toMatchObject({ flatTotal: 20, total: 120 })
   })
 
   it('Defense Down (-10) subtracts', () => {
     const d = run(ctx([piece(1, 'head', { '32': -10 })]), [wear(1, 'head')])
-    expect(d).toMatchObject({ skillDefense: -10, totalDefense: 0 })
+    expect(defense(d)).toMatchObject({ flatTotal: -10, total: 0 })
   })
 
   it('points between tiers use the lower tier (12 points is the +10 tier)', () => {
-    expect(run(ctx([piece(1, 'head', { '32': 12 })]), [wear(1, 'head')]).skillDefense).toBe(10)
-    expect(run(ctx([piece(1, 'head', { '32': 9 })]), [wear(1, 'head')]).skillDefense).toBe(0)
+    expect(defense(run(ctx([piece(1, 'head', { '32': 12 })]), [wear(1, 'head')])).flatTotal).toBe(10)
+    expect(defense(run(ctx([piece(1, 'head', { '32': 9 })]), [wear(1, 'head')])).flatTotal).toBe(0)
   })
 
   it('element Res: the tier, not the points, is the resistance, and it adds to the armor value', () => {
@@ -115,7 +114,7 @@ describe('deriveBuild with skill effects', () => {
     const c = ctx([piece(1, 'head', { '32': 8 })])
     const d = run(c, [wear(1, 'head'), { type: 'addDeco', target: { kind: 'armor', slot: 'head' }, decoId: 10 }])
     expect(d.skills.find((s) => s.treeId === 32)).toMatchObject({ base: 8, total: 13 })
-    expect(d.skillDefense).toBe(10)
+    expect(defense(d).flatTotal).toBe(10)
   })
 
   it('Torso Up points count through the total tier', () => {
@@ -127,20 +126,21 @@ describe('deriveBuild with skill effects', () => {
     ])
     const d = run(c, [wear(1, 'chest'), wear(2, 'arms'), wear(3, 'waist')])
     expect(d.skills.find((s) => s.treeId === 32)).toMatchObject({ torsoUpBase: 12, total: 18 })
-    expect(d.skillDefense).toBe(15)
+    expect(defense(d).flatTotal).toBe(15)
   })
 
   it('a table miss in a build yields 0 plus an issue', () => {
-    const odd: SkillTree = tiersOf(32, 'Defense', [12])
-    const c: BuildContext = { data: mkData({ skills: [odd], armor: [piece(1, 'head', { '32': 12 })] }), charms: [] }
+    const odd: SkillTree = tiersOf(85, 'Fire Res', [12])
+    const c: BuildContext = { data: mkData({ skills: [odd], armor: [piece(1, 'head', { '85': 12 })] }), charms: [] }
     const d = run(c, [wear(1, 'head')])
-    expect(d.skillDefense).toBe(0)
-    expect(d.effectIssues).toEqual([{ treeId: 32, threshold: 12 }])
+    expect(d.skillResistances.fire).toBe(0)
+    expect(d.effectIssues).toEqual([{ treeId: 85, threshold: 12 }])
   })
 
   it('builds without these skills are unchanged', () => {
     const d = run(ctx([piece(1, 'head', {})]), [wear(1, 'head')])
-    expect(d).toMatchObject({ skillDefense: 0, totalDefense: 10, effectIssues: [] })
+    expect(d).toMatchObject({ baseDefense: 10, effectIssues: [] })
+    expect(defense(d).total).toBe(10)
     expect(d.totalResistances).toEqual(res)
   })
 })

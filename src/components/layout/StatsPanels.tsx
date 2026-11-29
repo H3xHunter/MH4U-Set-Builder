@@ -1,6 +1,6 @@
 import { BuffsCard } from '@/components/damage/BuffsCard'
 import { DamageCard } from '@/components/damage/DamageCard'
-import { FORMULA_TEXT, breakdownParts, defenseView, formatPercent, formatSigned } from '@/lib/defenseView'
+import { FORMULA_TEXT, breakdownParts, defenseView, formatDefense, formatPercent, formatSigned } from '@/lib/defenseView'
 import { cn } from '@/lib/utils'
 import type { DamageState } from '@/state/useDamageControls'
 import type { useBuild } from '@/state/useBuild'
@@ -15,14 +15,14 @@ const LEVELS = [
 ] as const
 const CAPTION = { normal: 'Armor at normal level', max: 'Armor at max upgrade level' } as const
 
-function DefenseSection({ b }: { b: Build }) {
+function DefenseSection({ b, dmg }: { b: Build; dmg: DamageState }) {
   const level = b.build.armorLevel
-  const v = defenseView(b.derived, level)
+  const v = defenseView(b.derived, level, dmg.defense)
   return (
     <Section title="Defense">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="font-mono text-4xl font-bold">{v.hasAnything ? v.total : '-'}</span>
+          <span className="font-mono text-4xl font-bold">{v.hasAnything ? formatDefense(v.total) : '-'}</span>
           <p className="text-xs text-muted-foreground">{CAPTION[level]}</p>
         </div>
         <Segmented value={level} onChange={(l) => b.dispatch({ type: 'setArmorLevel', level: l })} options={LEVELS} label="Armor level" />
@@ -81,7 +81,7 @@ export function StatsPanels({ b, dmg }: { b: Build; dmg: DamageState }) {
   return (
     <div className="space-y-4">
       <DamageCard dmg={dmg} />
-      <DefenseSection b={b} />
+      <DefenseSection b={b} dmg={dmg} />
       <BuffsCard dmg={dmg} />
     </div>
   )

@@ -25,10 +25,8 @@ export interface DerivedBuild {
   armorDefense: number
   /** The weapon's `defenseBonus`; confirmed by Hex to be added like armor defense. */
   weaponDefenseBonus: number
-  /** Flat defense from the Defense skill's active tier (both armor levels); 0 when none. */
-  skillDefense: number
-  /** armorDefense + weaponDefenseBonus + skillDefense. */
-  totalDefense: number
+  /** armorDefense + weaponDefenseBonus: the base the defense buffs work on (see calculateDefense). */
+  baseDefense: number
   /** In 'max' mode, how many worn pieces had maxDefense null and used `defense` instead (always 0 in 'normal'). */
   maxDefenseFallbackCount: number
   /** Armor pieces only. */
@@ -92,8 +90,7 @@ export function deriveBuild(state: BuildState, ctx: BuildContext): DerivedBuild 
     skills,
     armorDefense,
     weaponDefenseBonus,
-    skillDefense: effects.defense,
-    totalDefense: armorDefense + weaponDefenseBonus + effects.defense,
+    baseDefense: armorDefense + weaponDefenseBonus,
     maxDefenseFallbackCount,
     resistances,
     skillResistances: effects.resistances,

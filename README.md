@@ -14,11 +14,12 @@ No download, no account, no install. Everything runs in your browser.
 - Slot decorations into your weapon, armor and charm, with slot validation
 - Create and save your own charms, including slot-only charms with no skills
 - Skills table showing base points, points added by decorations, totals, and the active skill level, including negative skills
-- Defense and elemental resistances, with a normal/max armor level toggle
+- Defense, damage reduction and elemental resistances, with a normal/max armor level toggle
 - Materials for your armor and weapon, and where each material comes from
 - Torso Up handled correctly
 - Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs and kinsect combinations, and a true raw column in the weapon picker
-- Planned: gunner damage, defense buffs, and saving your buff choices
+- Defense buffs (Defense skill, Adrenaline, Fortify, Armorcharm and Armortalon, horn songs, kinsect) that change the defense total and damage reduction
+- Planned: gunner damage, consumables, and saving your buff choices
 
 This is a theorycrafting tool. It does not search for or optimize sets. Find a set you like with any set searcher, then recreate and tweak it here.
 
