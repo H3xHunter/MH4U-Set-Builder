@@ -149,6 +149,45 @@ describe('sharpness selection', () => {
   })
 })
 
+describe('a weapon change drops the sharpness choice (and only that)', () => {
+  /** What the hook keeps after a render with this weapon (null = nothing equipped). */
+  const keep = (weaponId: number | null, c: DamageControls) =>
+    computeDamage(weaponId === null ? deriveBuild(emptyBuild(), ctx) : derive(weaponId), trees, c).controls
+
+  it('pick Red on A, switch to B, switch back to A: the default top color', () => {
+    const onA = chooseSharpness(INITIAL_CONTROLS, 101, 0)
+    expect(view(101, undefined, keep(101, onA)).result).toMatchObject({ sharpness: { selected: 0 } })
+    const onB = keep(108, onA)
+    expect(onB.sharpness).toBeNull()
+    expect(view(108, undefined, onB).result).toMatchObject({ sharpness: { selected: 5 } })
+    const backOnA = keep(101, onB)
+    expect(view(101, undefined, backOnA).result).toMatchObject({ sharpness: { selected: 5 } })
+    expect(sharpnessFor(backOnA, 101)).toBeUndefined()
+  })
+
+  it('switching to no weapon and back also resets', () => {
+    const onA = chooseSharpness(INITIAL_CONTROLS, 101, 0)
+    const none = keep(null, onA)
+    expect(none.sharpness).toBeNull()
+    expect(view(101, undefined, keep(101, none)).result).toMatchObject({ sharpness: { selected: 5 } })
+  })
+
+  it('toggle overrides survive a weapon change', () => {
+    let c = setToggle(INITIAL_CONTROLS, 'item:powercharm', false)
+    c = chooseSharpness(c, 101, 0)
+    const onB = keep(108, c)
+    expect(onB.overrides).toEqual({ 'item:powercharm': false })
+    expect(onB.sharpness).toBeNull()
+    expect(keep(null, c).overrides).toEqual({ 'item:powercharm': false })
+    expect(view(108, undefined, onB).toggles['item:powercharm']).toBe(false)
+  })
+
+  it('the same weapon keeps a valid choice', () => {
+    const c = chooseSharpness(INITIAL_CONTROLS, 101, 2)
+    expect(keep(101, c)).toBe(c)
+  })
+})
+
 describe('what the cards list', () => {
   const sources = (v: ReturnType<typeof view>) => v.groups.map((g) => g.source)
 

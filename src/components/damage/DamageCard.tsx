@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Section } from '@/components/layout/Section'
 import { classMultiplier } from '@/lib/damage'
 import { SHARPNESS_ELEMENT, SHARPNESS_RAW } from '@/lib/damageTables'
@@ -36,6 +37,7 @@ const inGame = (text: string) => <span className="ml-1.5 text-xs text-muted-fore
 
 export function DamageCard({ dmg }: { dmg: DamageState }) {
   const { weapon, result } = dmg
+  const sharpLabelId = useId()
   if (!weapon || !result) {
     return (
       <Section title="Damage">
@@ -113,8 +115,8 @@ export function DamageCard({ dmg }: { dmg: DamageState }) {
         </Row>
       </dl>
 
-      <div role="group" aria-labelledby="sharp-label" className="mt-3 border-t pt-3">
-        <p id="sharp-label" className="mb-1.5 text-xs text-muted-foreground">
+      <div role="group" aria-labelledby={sharpLabelId} className="mt-3 border-t pt-3">
+        <p id={sharpLabelId} className="mb-1.5 text-xs text-muted-foreground">
           Sharpness (simulate wear or a higher level)
         </p>
         <div className="flex flex-wrap gap-1.5">

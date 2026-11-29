@@ -66,7 +66,6 @@ describe('raw, affinity and sharpness: Great Sword 5014 (1152 attack, +30%)', ()
     expect(r.critFactor).toBeCloseTo(1.075, 10)
     expect(r.sharpness).toMatchObject({ bar: 'base', selected: 5 })
     expect(r.efrTrue).toBeCloseTo(377.454, 6)
-    expect(r.efrDisplayed).toBeCloseTo(1811.7792, 4)
   })
 
   it('real Fire weapon 5090 (1296 attack, 0% affinity, Fire 620): raw 296, EFR 390.72, EFE 697.5', () => {
@@ -76,7 +75,6 @@ describe('raw, affinity and sharpness: Great Sword 5014 (1152 attack, +30%)', ()
     expect(r.rawBeforeSong).toBe(296) // 1296 / 4.8 = 270, + 20 + 6
     expect(r.sharpness.selected).toBe(5)
     expect(r.efrTrue).toBeCloseTo(296 * 1.32, 6) // 390.72
-    expect(r.efrDisplayed).toBeCloseTo(296 * 1.32 * 4.8, 4) // 1875.456
     expect(r.instances).toEqual([{ kind: 'element', slot: 'element', type: 'Fire', shownBase: 620, effectiveShown: expect.closeTo(620 * 1.125, 6) }]) // 697.5
   })
 

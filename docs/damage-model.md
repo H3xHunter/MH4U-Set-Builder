@@ -66,8 +66,9 @@ and never throws.
 ## The cards
 
 Session-only state (toggle overrides over the registry defaults, and the chosen sharpness color); nothing is stored yet.
-The chosen color belongs to the weapon it was chosen for (a new weapon starts at the top color) and falls back to the top
-color for good if the active bar no longer has it (Handicraft switched off).
+The chosen sharpness color is dropped whenever the equipped weapon changes (including to no weapon), so returning to a
+weapon shows the top color again; toggle overrides are kept. It also falls back to the top color for good if the active bar
+no longer has it (Handicraft switched off).
 
 - **Damage card:** EFR (the true value, large, with no in-game number; the "Raw after buffs" row keeps its in-game number because that is what the 3DS status screen shows; one decimal everywhere), one row per element or status
   instance ("Effective element: Fire", "Effective status: Poison" with the note that a higher value means faster buildup, not

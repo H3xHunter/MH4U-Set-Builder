@@ -3,7 +3,7 @@ import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
 import { mkWeapon } from '@/state/fixtures'
 import { BUFF_ID_PATTERN, BUFFS, EFFECT_TYPES, type Buff } from './buffRegistry'
-import { calculateDamage, defaultToggles, DEFAULT_TOGGLES, FORMULA_ORDER, listToggles, parseToggles } from './damage'
+import { calculateDamage, defaultToggles, DEFAULT_TOGGLES, listToggles, parseToggles } from './damage'
 
 const data = loadRealData()
 const real = (id: number): Weapon => {
@@ -53,12 +53,6 @@ describe('registry integrity', () => {
         expect(e.group, b.id).toMatch(/^[A-Za-z0-9:_.-]+$/)
       }
     }
-  })
-
-  it('every effect type is handled by the formula, in a fixed order with no repeats', () => {
-    expect([...FORMULA_ORDER].sort()).toEqual(Object.keys(EFFECT_TYPES).sort())
-    expect(new Set(FORMULA_ORDER).size).toBe(FORMULA_ORDER.length)
-    for (const b of BUFFS) for (const e of b.effects) expect(FORMULA_ORDER).toContain(e.type)
   })
 
   it('groups are consistent: one element restriction per (type, group); `needs` point at real buffs', () => {

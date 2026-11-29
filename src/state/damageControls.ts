@@ -44,8 +44,9 @@ export const sharpnessFor = (c: DamageControls, weaponId: number | null): number
 
 /**
  * Everything the damage and buffs cards show for the current build and controls. `controls` is the controls to keep:
- * a chosen sharpness color that the active bar no longer has (Handicraft switched off, say) is cleared, so the top
- * color is used for good.
+ * the chosen sharpness color is cleared when the equipped weapon is no longer the one it was chosen for (including no
+ * weapon), and when the active bar no longer has it (Handicraft switched off, say), so the top color is used for good.
+ * Toggle overrides are kept.
  */
 export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], controls: DamageControls) {
   const weapon = d.weapon
@@ -53,7 +54,9 @@ export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], cont
   const color = sharpnessFor(controls, weapon?.id ?? null)
   const result = deriveDamage(d, toggles, color)
   const totals = skillTotals(d.skills)
-  const stale = color !== undefined && result?.ok === true && result.sharpness.selected !== color
+  const chosen = controls.sharpness
+  const stale =
+    chosen !== null && (chosen.weaponId !== (weapon?.id ?? null) || (result?.ok === true && result.sharpness.selected !== chosen.color))
   return {
     weapon,
     result,

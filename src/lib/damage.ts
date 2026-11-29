@@ -1,13 +1,16 @@
 import type { SkillTree, Weapon } from '@/data/types'
-import { BUFF_SOURCES, BUFFS, EFFECT_TYPES, type Buff, type BuffSource, type EffectType } from './buffRegistry'
+import { BUFF_SOURCES, BUFFS, EFFECT_TYPES, type Buff, type BuffSource, type Effect, type EffectType } from './buffRegistry'
 import * as T from './damageTables'
 import { activeTier } from './skills'
 import { hunterTypeOfClass } from './weaponClass'
 
 /*
  * Effective raw (EFR) and effective element/status of a build. Pure; no React, no storage.
- * The numbers live in buffRegistry.ts and damageTables.ts (the owner's, see docs/damage-model.md); this file only
- * collects the active effects, groups them and combines them by type in the fixed order of FORMULA_ORDER.
+ * The numbers live in buffRegistry.ts and damageTables.ts (the owner's); this file only collects the active effects,
+ * groups them and combines them by type. The order in words: raw percent, then raw flat, then the song multiplier,
+ * sharpness and crit; affinity adds up on its own; each element instance takes its percent, multiplier and flat, then
+ * the song and sharpness multipliers; a status instance takes only its status percent. The full formula, the effect
+ * types and the assumptions are in docs/damage-model.md.
  * Blademasters only: a gunner gets `ok: false`. Nothing here depends on motion values or monster hitzones.
  */
 
@@ -22,7 +25,7 @@ const MAX_TOGGLE_KEYS = 256
 export const defaultToggles = (registry: Registry = BUFFS): Record<string, boolean> =>
   Object.fromEntries(registry.flatMap((b) => (b.toggle ? [[b.id, b.toggle.default]] : [])))
 
-/** Items off; raged monster, songs and kinsect buffs on. */
+/** Every buff on, except any registry entry whose `toggle.default` is false. The registry is the source of truth. */
 export const DEFAULT_TOGGLES: DamageToggles = defaultToggles()
 
 /**
@@ -88,7 +91,6 @@ export type DamageResult =
       critFactor: number
       sharpness: SharpnessInfo
       efrTrue: number
-      efrDisplayed: number
       instances: InstanceResult[]
       /** The weapon has an awaken element that no active buff unlocks. */
       awakenLocked: boolean
@@ -142,14 +144,22 @@ export function listToggles(
   })).filter((g) => g.buffs.length > 0)
 }
 
+/** The buffs in effect (available for this build and switched on) and their ids. */
+function buffsOn(weapon: Weapon, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
+  const on = registry.filter((b) => isAvailable(b, weapon, skills) && toggleState(b, toggles))
+  return { on, ids: new Set(on.map((b) => b.id)) }
+}
+
+/** An effect with a `needs` list counts only while all those buffs are on. */
+const needsMet = (e: Effect, ids: ReadonlySet<string>): boolean => !e.needs || e.needs.every((id) => ids.has(id))
+
 /** The kinsect combination that currently applies (the best one), or null: label and percent of raw. */
 export function activeKinsect(weapon: Weapon, skills: SkillTotals, toggles: DamageToggles, registry: Registry = BUFFS): { label: string; percent: number } | null {
-  const on = registry.filter((b) => isAvailable(b, weapon, skills) && toggleState(b, toggles))
-  const ids = new Set(on.map((b) => b.id))
+  const { on, ids } = buffsOn(weapon, skills, toggles, registry)
   let best: { label: string; percent: number } | null = null
   for (const b of on.filter((x) => x.source === 'kinsect')) {
     for (const e of b.effects) {
-      if (e.type !== 'rawPercent' || typeof e.value !== 'number' || !e.needs?.every((id) => ids.has(id))) continue
+      if (e.type !== 'rawPercent' || typeof e.value !== 'number' || !needsMet(e, ids)) continue
       if (!best || e.value > best.percent) best = { label: b.label, percent: e.value }
     }
   }
@@ -165,13 +175,12 @@ interface Active {
 }
 
 function activeEffects(weapon: Weapon, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
-  const on = registry.filter((b) => isAvailable(b, weapon, skills) && toggleState(b, toggles))
-  const ids = new Set(on.map((b) => b.id))
+  const { on, ids } = buffsOn(weapon, skills, toggles, registry)
   const out: Active[] = []
   for (const b of on) {
     const tier = tierOf(b, skills)
     for (const e of b.effects) {
-      if (e.needs && !e.needs.every((id) => ids.has(id))) continue
+      if (!needsMet(e, ids)) continue
       const mode = EFFECT_TYPES[e.type]
       if (mode === 'flag') {
         out.push({ type: e.type, group: e.group, v: 1 })
@@ -209,30 +218,13 @@ function combine(active: Active[], type: EffectType, element?: string): number {
 
 const hasFlag = (active: Active[], type: EffectType) => active.some((e) => e.type === type)
 
-/** The effect types in the order the formula uses them. A test keeps this equal to EFFECT_TYPES. */
-export const FORMULA_ORDER: readonly EffectType[] = [
-  'rawPercent',
-  'rawFlat',
-  'songRaw',
-  'affinityAdd',
-  'elementPercent',
-  'elementMult',
-  'elementFlat',
-  'songElement',
-  'statusPercent',
-  'awaken',
-  'sharpnessPlus',
-  'weaknessExploit',
-]
-
 /** Weapon base affinity in percentage points; a double-affinity weapon uses the average of its two values. */
 const baseAffinity = (w: Weapon): number =>
   w.affinityOptions ? (w.affinityOptions[0] + w.affinityOptions[1]) / 2 : (w.affinity ?? 0)
 
 export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: DamageInput, registry: Registry = BUFFS): DamageResult {
   const r0 = trueRaw(weapon)
-  const mult = classMultiplier(weapon.class)
-  if (r0 === null || mult === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
+  if (r0 === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
   if (hunterTypeOfClass(weapon.class) !== 'blade') return { ok: false, reason: 'Gunner damage is not modeled yet.', trueRaw: r0 }
 
   const active = activeEffects(weapon, skills, toggles, registry)
@@ -282,7 +274,6 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
     critFactor,
     sharpness: { bar, selectable, selected },
     efrTrue,
-    efrDisplayed: efrTrue * mult,
     instances,
     awakenLocked: weapon.awaken !== null && !awakenActive,
     weaknessExploit: hasFlag(active, 'weaknessExploit'),
