@@ -32,11 +32,13 @@ const weapons = [
   mkWeapon(7, 0, { attack: 1152, affinityOptions: [-45, 20], affinity: null, sharpness: WHITE }),
   mkWeapon(8, 0, { attack: 1296, affinity: 0, sharpness: MANY, element: { type: 'Fire', value: 620 } }),
   mkWeapon(9, 0, { class: 'Hunting Horn', attack: 1248, affinity: 0, sharpness: null }),
+  mkWeapon(10, 0, { attack: 1152, affinity: 30, sharpness: WHITE, element: { type: 'Fire', value: 620 } }),
 ]
 const armors = [
   mkArmor(1, 'head', 0, { skills: { '31': 20 } }),
   mkArmor(2, 'head', 0, { skills: { '29': 10 } }),
   mkArmor(3, 'head', 0, { skills: { '26': 15 } }),
+  mkArmor(4, 'head', 0, { skills: { '130': 10 } }),
 ]
 const ctx: BuildContext = { data: mkData({ skills: trees, armor: armors, weapons }), charms: [] }
 
@@ -128,6 +130,12 @@ describe('DamageCard', () => {
 
   it('no weapon: an empty state', () => {
     expect(card(state(null))).toContain('Equip a weapon to see effective raw and element.')
+  })
+
+  it('an instance changed by Elemental Crit shows the factor in muted text; one that is not, shows none', () => {
+    expect(card(state(10, 4))).toContain('Effective element: Fire Elemental Crit ×1.06')
+    expect(card(state(10))).not.toContain('Elemental Crit')
+    expect(card(state(8, 4))).not.toContain('Elemental Crit') // affinity 0: factor 1
   })
 
   it('does not use the style prop or hover-only titles', () => {

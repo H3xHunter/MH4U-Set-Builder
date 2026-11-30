@@ -35,7 +35,7 @@ describe('registry integrity', () => {
   it('skill values: only listed tiers, a negative tier has its positive value, and every tier gets some value', () => {
     for (const b of BUFFS.filter((x) => x.skill)) {
       const tiers = b.skill?.tiers ?? []
-      const valued = b.effects.filter((x) => EFFECT_TYPES[x.type] !== 'flag')
+      const valued = b.effects.filter((x) => EFFECT_TYPES[x.type] !== 'flag' && !x.byClass) // byClass effects: see skillBuffs.test.ts
       for (const e of valued) {
         expect(typeof e.value, `${b.id} ${e.type}`).toBe('object')
         const values = e.value as Record<number, number>
@@ -103,7 +103,10 @@ describe('registry integrity', () => {
       'song:attack-l': true,
       'kinsect:orange': true,
     })
-    const OFF = ['skill:adrenaline', 'skill:fortify-1', 'skill:fortify-2', 'skill:dirty-fencer-1', 'skill:dirty-fencer-2']
+    const OFF = [
+      'skill:adrenaline', 'skill:fortify-1', 'skill:fortify-2', 'skill:dirty-fencer-1', 'skill:dirty-fencer-2',
+      'skill:punishing-draw', 'skill:sheath-control', 'skill:critical-draw', 'skill:wrath-awoken', 'skill:latent-power',
+    ]
     for (const b of BUFFS.filter((x) => x.skill)) expect(DEFAULT_TOGGLES[b.id], b.id).toBe(!OFF.includes(b.id))
     expect(Object.keys(DEFAULT_TOGGLES)).not.toContain('kinsect:triple')
     expect(DEFAULT_TOGGLES).toEqual(defaultToggles())

@@ -4,7 +4,8 @@
  * database. Do not "correct" a value without the owner.
  *
  * Every skill buff has a toggle so a skill can be switched off in the calculation only. They default on, except the
- * conditional ones (Adrenaline, Fortify, Pro Dirty Fencer), which default off. Powercharm, Powertalon, Armorcharm and
+ * conditional ones (Adrenaline, Fortify, Pro Dirty Fencer, Punishing Draw, Critical Draw, Wrath Awoken, Latent Power), which
+ * default off. Peak Performance and Fleet Feet have a condition (full health) but default on. Powercharm, Powertalon, Armorcharm and
  * Armortalon default on (players always carry them); any other item would default off.
  *
  * IDS ARE A STORAGE FORMAT: toggle states will be saved by buff id. NEVER rename or reuse an id; to retire a buff,
@@ -32,6 +33,10 @@ export const BUFF_SOURCES: readonly BuffSource[] = ['skill', 'item', 'song', 'ki
  *   defensePercent   percent, multiplies base defense (armor + weapon bonus)
  *   defenseFlat      adds to defense (after defensePercent)
  *   songDefense      percent, final defense multiplier
+ *   elementCrit      percent, the crit multiplier m of Elemental Crit (+25 means m = 1.25); element instances only
+ *   statusCrit       percent, the crit multiplier m of Status Crit; status instances only
+ * The crit factor of an instance is 1 + max(A, 0) * (m - 1), A the final clamped affinity as a fraction, and it is the last
+ * multiplier of that instance.
  * 'add' types sum their groups; 'mult' types multiply them. To add a type: add it here (and to EFFECT_SECTION) and use it
  * in damage.ts.
  */
@@ -51,6 +56,8 @@ export const EFFECT_TYPES = {
   defensePercent: 'mult',
   defenseFlat: 'add',
   songDefense: 'mult',
+  elementCrit: 'mult',
+  statusCrit: 'mult',
 } as const
 export type EffectType = keyof typeof EFFECT_TYPES
 
@@ -72,6 +79,8 @@ export const EFFECT_AREA: Record<EffectType, BuffArea> = {
   defensePercent: 'defense',
   defenseFlat: 'defense',
   songDefense: 'defense',
+  elementCrit: 'attack',
+  statusCrit: 'attack',
 }
 
 /** Value per POSITIVE tier threshold. A negative tier -n uses the value of tier n, inverted (negated or divided). */
@@ -84,8 +93,10 @@ export interface Effect {
    * Percent values: +12.5 means x1.125; the inverse of a tier divides by that factor. Flags carry no value.
    */
   group: string
-  /** A number for items, songs and kinsect; per-tier values for a skill. */
+  /** A number for items, songs and kinsect; per-tier values for a skill. For an effect with `byClass`, the value of the classes not listed. */
   value?: number | TierValues
+  /** Value per weapon class (the exact `class` strings of weapons.json); a class that is not listed uses `value`. */
+  byClass?: Readonly<Record<string, number>>
   /** Element and status effects that apply to one element type only (an (Ele) Atk skill). */
   element?: string
   /** The effect applies only while all of these buffs are active (the kinsect combinations). */
@@ -234,6 +245,89 @@ export const BUFFS: readonly Buff[] = [
     skill: { tree: 48, tiers: [-10, 10, 15] },
     toggle: { default: true },
     effects: [{ type: 'statusPercent', group: 'status-pct', value: { 10: 12.5, 15: 25 } }],
+  },
+
+  // Skills: draw attacks, full health and low health (the owner's values)
+  {
+    id: 'skill:punishing-draw',
+    label: 'Punishing Draw',
+    source: 'skill',
+    skill: { tree: 21, tiers: [10] },
+    toggle: { default: false, condition: 'unsheathe attack' },
+    effects: [{ type: 'rawFlat', group: 'draw-flat', value: { 10: 5 } }],
+  },
+  {
+    id: 'skill:sheath-control',
+    label: 'Sheath Control',
+    source: 'skill',
+    skill: { tree: 8, tiers: [10] },
+    toggle: { default: false, condition: 'unsheathe attack' },
+    effects: [{ type: 'rawFlat', group: 'draw-flat', value: { 10: 5 } }],
+  },
+  {
+    id: 'skill:critical-draw',
+    label: 'Critical Draw',
+    source: 'skill',
+    skill: { tree: 20, tiers: [10] },
+    toggle: { default: false, condition: 'unsheathe attack' },
+    effects: [{ type: 'affinityAdd', group: 'aff:critical-draw', value: { 10: 100 } }],
+  },
+  {
+    id: 'skill:peak-performance',
+    label: 'Peak Performance',
+    source: 'skill',
+    skill: { tree: 55, tiers: [10] },
+    toggle: { default: true, condition: 'full health' },
+    effects: [{ type: 'rawFlat', group: 'full-health', value: { 10: 20 } }],
+  },
+  {
+    id: 'skill:fleet-feet',
+    label: 'Fleet Feet',
+    source: 'skill',
+    skill: { tree: 13, tiers: [10] },
+    toggle: { default: true, condition: 'full health' },
+    effects: [{ type: 'rawFlat', group: 'full-health', value: { 10: 20 } }],
+  },
+  {
+    id: 'skill:wrath-awoken',
+    label: 'Wrath Awoken',
+    source: 'skill',
+    skill: { tree: 5, tiers: [10] },
+    toggle: { default: false, condition: 'health below 40%' },
+    effects: [{ type: 'rawPercent', group: 'raw-pct:low-health', value: { 10: 30 } }],
+  },
+  // Latent Power (Gloves Off): the stamina effect is not modeled.
+  {
+    id: 'skill:latent-power',
+    label: 'Latent Power',
+    source: 'skill',
+    skill: { tree: 25, tiers: [10, 15] },
+    toggle: { default: false, condition: 'Latent Power active (90 s)' },
+    effects: [{ type: 'affinityAdd', group: 'aff:latent-power', value: { 10: 30, 15: 50 } }],
+  },
+  // Crit skills: the value is the multiplier m as a percent (+25 is x1.25), by weapon class. Blademaster classes only.
+  {
+    id: 'skill:elemental-crit',
+    label: 'Elemental Crit',
+    source: 'skill',
+    skill: { tree: 130, tiers: [10] },
+    toggle: { default: true },
+    effects: [
+      {
+        type: 'elementCrit',
+        group: 'ele-crit',
+        value: 25,
+        byClass: { 'Great Sword': 20, 'Sword and Shield': 35, 'Dual Blades': 35 },
+      },
+    ],
+  },
+  {
+    id: 'skill:status-crit',
+    label: 'Status Crit',
+    source: 'skill',
+    skill: { tree: 131, tiers: [10] },
+    toggle: { default: true },
+    effects: [{ type: 'statusCrit', group: 'status-crit', value: 20, byClass: { 'Great Sword': 15 } }],
   },
 
   // Skills: defense and low-health / death-count attack (the owner's values)

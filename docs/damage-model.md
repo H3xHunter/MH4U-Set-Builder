@@ -19,7 +19,8 @@ inject a fake buff.
 
 A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availability (`skill: {tree, tiers}` and/or
 `classes`), an optional `toggle: {default, condition?}`, and `effects`. An effect: `type`, `group`, `value`, optional
-`element` (applies to one element type only) and optional `needs` (other buff ids that must be active).
+`element` (applies to one element type only), optional `needs` (other buff ids that must be active) and optional `byClass`
+(a value per weapon class; a class that is not listed uses `value`). An entry may also have a `short` name for the chips (none do yet).
 
 - **Available** means the weapon class fits and the skill's total points reach one of its tiers. Items are always available.
 - **Active** means available and, if the buff has a toggle, switched on (a missing id uses the default). A buff without a
@@ -28,8 +29,9 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
   change). A skill that is switched off contributes none of its effects, flags included: Handicraft or Edgemaster off means
   the base sharpness bar; Tenderizer or Brutality off removes the weakness-exploit flag; Awaken off locks the awaken element.
 - **Defaults:** Powercharm, Powertalon, Armorcharm and Armortalon on (players always carry them), every plain skill on,
-  Challenger (raged monster) on, songs and kinsect buffs on. The conditional skills (Adrenaline, Fortify, Pro Dirty Fencer)
-  default off. Any other item would default off.
+  Challenger (raged monster) on, songs and kinsect buffs on. Peak Performance and Fleet Feet (full health) default on. The
+  conditional skills Adrenaline, Fortify, Pro Dirty Fencer, Punishing Draw, Sheath Control, Critical Draw, Wrath Awoken and
+  Latent Power default off. Any other item would default off.
 - **One buff, one state:** a buff shows in every Buffs card section where it has effects (decided by its effect types, see
   `EFFECT_AREA`), and the same id is the same toggle in each: switching Adrenaline in the Attack section also switches it in
   the Defense section.
@@ -57,6 +59,8 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
 | `defensePercent` | mult (percent) | multiplies base defense (armor + weapon bonus) |
 | `defenseFlat` | add | added to defense, after `defensePercent` |
 | `songDefense` | mult (percent) | final defense multiplier |
+| `elementCrit` | mult (percent) | the crit multiplier m of Elemental Crit (+25 is m = 1.25), by weapon class; element instances |
+| `statusCrit` | mult (percent) | the crit multiplier m of Status Crit, by weapon class; status instances |
 
 Every type is also listed in `EFFECT_AREA` (attack or defense), which decides the Buffs card section.
 
@@ -77,7 +81,7 @@ The chosen sharpness color is dropped whenever the equipped weapon changes (incl
 weapon shows the top color again; toggle overrides are kept. It also falls back to the top color for good if the active bar
 no longer has it (Handicraft switched off).
 
-- **Damage card:** EFR (the true value, large, with no in-game number; the "Raw after buffs" row keeps its in-game number because that is what the 3DS status screen shows; one decimal everywhere), one row per element or status
+- **Damage card:** (when an instance's crit factor is not 1, its row shows it as small muted text, "Elemental Crit x1.06" or "Status Crit x1.045".) EFR (the true value, large, with no in-game number; the "Raw after buffs" row keeps its in-game number because that is what the 3DS status screen shows; one decimal everywhere), one row per element or status
   instance ("Effective element: Fire", "Effective status: Poison" with the note that a higher value means faster buildup, not
   more damage), the breakdown (true raw, raw after buffs, affinity, crit factor, sharpness with its multipliers), the sharpness
   selector, and the Weakness Exploit note when the flag is set. Multipliers show their exact digits (x1.075). A result that
@@ -107,6 +111,13 @@ no longer has it (Handicraft switched off).
 - Low-health and death-count raw bonuses (percent groups, so they multiply with each other and with the kinsect group):
   Adrenaline +2 (tree 46, 15 points) +30% in group "low-health"; Fortify (tree 96) fainted once +10% / twice +20% and Pro Dirty
   Fencer (tree 139) 1 death +10% / 2 deaths +21%, all in group "death-count" (best wins). All toggles default off.
+  Wrath Awoken (tree 5, 10 points) +30% in the same "low-health" group (best wins with Adrenaline +2), default off,
+  "health below 40%". **Source: the owner.**
+- Draw and full-health raw skills (**source: the owner**):
+  - Punishing Draw (tree 21, 10 points) and Sheath Control (tree 8 "Readiness", 10 points): `rawFlat` +5 each, one group
+    "draw-flat" (best wins, so +5 together). Default off, "unsheathe attack". Both exist in the data.
+  - Peak Performance (tree 55, 10 points) and Fleet Feet (tree 13, 10 points): `rawFlat` +20 each, one group "full-health"
+    (they do not stack). Default on, "full health".
 
 ## Defense
 
@@ -138,7 +149,10 @@ Source of every number: **the owner, MH4U in-game.** Resistances are not touched
 - Groups (percentage points): Expert (tree 37: -20/-15/-10/+10/+15/+20/+30) and Brutality (tree 10, 10 points: +15) share one
   group; Challenger (tree 26: 10 points +10, 15 points +20, raged only) is its own group; horn Affinity Up (+20) is its own group.
 - `affinity = clamp(base + groups, -100, 100)`. `A >= 0`: `crit = 1 + 0.25 * A`. `A < 0`: `crit = 1 - 0.25 * |A|`.
-  (Crit damage is always x1.25; no skill changes it.) `A` is the fraction, so 30 points is 0.30.
+  (Crit damage is x1.25 for raw; no skill changes it.) `A` is the fraction, so 30 points is 0.30.
+- More affinity skills (**source: the owner**, default off): Critical Draw (tree 20, 10 points) +100 points in its own group,
+  "unsheathe attack"; Latent Power (tree 25 "Gloves Off") 10 points +30, 15 points +50 in its own group, "Latent Power active
+  (90 s)" (its stamina effect is not modeled). They add to Critical Eye, Challenger and the others; the clamp still applies.
 
 ## Sharpness
 
@@ -164,16 +178,33 @@ The weapon's `element`, `element2` and (when unlocked) `awaken` are separate ins
     Blade (tree 140, 10 points: +10%, same group). **The 12.5% and 25% values come from the owner.**
 - An `awaken` element counts only with the `awaken` flag (Awaken tree 17 or Enlightened Blade tree 140 at 10 points).
 
+### Elemental Crit and Status Crit (**source: the owner**)
+
+`critFactor = 1 + max(A, 0) * (m - 1)`, with `A` the final clamped affinity as a fraction (the same `A` as the raw crit).
+Negative or zero affinity gives 1. The factor is the last multiplier of the instance:
+`effective = shown * percent groups * song (element only) * sharpness (element only) * critFactor`. Elemental Crit changes
+only element instances and Status Crit only status instances; each result instance carries its `critFactor` (1 when the
+skill is off or does not apply). Both are plain toggles, default on.
+
+| Weapon class | Elemental Crit m | Status Crit m |
+|---|---|---|
+| Great Sword | 1.20 | 1.15 |
+| Sword and Shield, Dual Blades | 1.35 | 1.20 |
+| Long Sword, Hammer, Hunting Horn, Lance, Gunlance, Switch Axe, Charge Blade, Insect Glaive | 1.25 | 1.20 |
+
+Gunner values, **pending and unverified, not modeled** (gunners get no damage result): Elemental Crit Light and Heavy Bowgun
+1.30, Bow 1.35; Status Crit Bow 1.50. The owner first said all ranged weapons 1.5 for Status Crit and later gave Bow only
+(the other ranged classes 1.20): unresolved.
+
 ## Weakness Exploit
 
 Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExploit` flag. It changes no number.
 
 ## Pending
 
-- **Status Crit (tree 131)** is not modeled: it needs values from the owner, including how it relates to affinity.
-- **Gloves Off (tree 25)** and the other skills whose descriptions give no numbers are not modeled.
-- **Worrywart** (tree 46, -10 points) is not modeled: it is not an inverse of Adrenaline.
-- **Wrath Awoken** (tree 5) and **Felyne Heroics** will join the "low-health" raw group in a later slice.
+- **Not modeled on purpose:** Iron Skin, Palico and consumable items (demon drug and the like), songs limited by horn notes,
+  Felyne Heroics, Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
+- **Gunner damage**, including the gunner crit values above.
 - **Defense rounding:** the in-game rounding of a fractional defense is unverified; the card shows up to one decimal.
 
 ## Assumptions (not confirmed by the owner)

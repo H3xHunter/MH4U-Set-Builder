@@ -75,7 +75,7 @@ describe('raw, affinity and sharpness: Great Sword 5014 (1152 attack, +30%)', ()
     expect(r.rawBeforeSong).toBe(296) // 1296 / 4.8 = 270, + 20 + 6
     expect(r.sharpness.selected).toBe(5)
     expect(r.efrTrue).toBeCloseTo(296 * 1.32, 6) // 390.72
-    expect(r.instances).toEqual([{ kind: 'element', slot: 'element', type: 'Fire', shownBase: 620, effectiveShown: expect.closeTo(620 * 1.125, 6) }]) // 697.5
+    expect(r.instances).toEqual([{ kind: 'element', slot: 'element', type: 'Fire', shownBase: 620, effectiveShown: expect.closeTo(620 * 1.125, 6), critFactor: 1 }]) // 697.5
   })
 
   it('Attack Up (L) song on a Hunting Horn with the same numbers: 452.9448', () => {

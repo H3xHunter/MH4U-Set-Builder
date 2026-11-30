@@ -9,7 +9,8 @@ import { hunterTypeOfClass } from './weaponClass'
  * The numbers live in buffRegistry.ts and damageTables.ts (the owner's); this file only collects the active effects,
  * groups them and combines them by type. The order in words: raw percent, then raw flat, then the song multiplier,
  * sharpness and crit; affinity adds up on its own; each element instance takes its percent, multiplier and flat, then
- * the song and sharpness multipliers; a status instance takes only its status percent. The full formula, the effect
+ * the song and sharpness multipliers; a status instance takes only its status percent; Elemental Crit and Status Crit are the
+ * last multiplier of their instance kind. The full formula, the effect
  * types and the assumptions are in docs/damage-model.md.
  * Blademasters only: a gunner gets `ok: false`. Nothing here depends on motion values or monster hitzones.
  */
@@ -69,6 +70,8 @@ export interface InstanceResult {
   shownBase: number
   /** Element: effective element damage (sharpness and songs applied). Status: buildup value (a higher value is faster buildup, not more damage). */
   effectiveShown: number
+  /** Elemental Crit (element) or Status Crit (status): 1 when the skill is off, affinity is not positive or the kind does not match. Already in effectiveShown. */
+  critFactor: number
 }
 
 export interface SharpnessInfo {
@@ -225,7 +228,8 @@ function activeEffects(weaponClass: string | null, skills: SkillTotals, toggles:
         continue
       }
       // A negative tier -n is the exact inverse of tier n.
-      const amount = typeof e.value === 'number' ? e.value : tier === null ? undefined : e.value?.[Math.abs(tier)]
+      const classValue = e.byClass && weaponClass !== null && Object.hasOwn(e.byClass, weaponClass) ? e.byClass[weaponClass] : undefined
+      const amount = classValue ?? (typeof e.value === 'number' ? e.value : tier === null ? undefined : e.value?.[Math.abs(tier)])
       if (amount === undefined) continue
       const inverse = tier !== null && tier < 0
       const v = mode === 'add' ? (inverse ? -amount : amount) : inverse ? 1 / (1 + amount / 100) : 1 + amount / 100
@@ -281,6 +285,9 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
   const affinity = Math.min(100, Math.max(-100, baseAffinity(weapon) + combine(active, 'affinityAdd')))
   const critFactor = 1 + (T.CRIT_BONUS * affinity) / 100 // negative affinity: 1 - 0.25 * |A|
 
+  // Elemental Crit / Status Crit: 1 + max(A, 0) * (m - 1), the last multiplier of an instance; m is 1 while the skill is off.
+  const instanceCrit = (type: 'elementCrit' | 'statusCrit') => 1 + (Math.max(affinity, 0) / 100) * (combine(active, type) - 1)
+
   const songRaw = combine(active, 'songRaw')
   const efrTrue = rawBeforeSong * songRaw * T.SHARPNESS_RAW[selected] * critFactor
 
@@ -294,13 +301,15 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
     if (!e) return []
     if (T.STATUS_TYPES.includes(e.type)) {
       // A status is touched by statusPercent only: no sharpness, songs or element skills.
-      return [{ kind: 'status', slot, type: e.type, shownBase: e.value, effectiveShown: e.value * combine(active, 'statusPercent') }]
+      const critFactor = instanceCrit('statusCrit')
+      return [{ kind: 'status', slot, type: e.type, shownBase: e.value, effectiveShown: e.value * combine(active, 'statusPercent') * critFactor, critFactor }]
     }
     if (!T.ELEMENT_TYPES.includes(e.type)) return []
     // ASSUMPTION: element damage never goes below 0.
     const pre = Math.max(0, e.value * combine(active, 'elementPercent') * combine(active, 'elementMult', e.type) + combine(active, 'elementFlat', e.type))
-    const effectiveShown = pre * combine(active, 'songElement') * T.SHARPNESS_ELEMENT[selected]
-    return [{ kind: 'element', slot, type: e.type, shownBase: e.value, effectiveShown }]
+    const critFactor = instanceCrit('elementCrit')
+    const effectiveShown = pre * combine(active, 'songElement') * T.SHARPNESS_ELEMENT[selected] * critFactor
+    return [{ kind: 'element', slot, type: e.type, shownBase: e.value, effectiveShown, critFactor }]
   })
 
   return {
