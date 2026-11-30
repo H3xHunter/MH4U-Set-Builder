@@ -175,11 +175,11 @@ describe('BuffsCard', () => {
 
   it('Hunting Horn: songs in both sections, with the horn notes; attack-only and defense-only songs go to their own section', () => {
     const t = buffs(state(2))
-    expect(t).toContain('Songs (5/5) Attack Boost (S) Attack Boost (L) Attack & Defense Boost (S) Health Rec (S) & Affinity Boost Elemental Attack Boost Notes: TST')
+    expect(t).toContain('Songs (6/6) Attack Boost (S) Attack Boost (L) Attack & Defense Boost (S) Health Rec (S) & Affinity Boost Elemental Attack Boost Status Attack Boost Notes: TST')
     expect(t).toContain('Songs (3/3) Defense Boost (S) Defense Boost (L) Attack & Defense Boost (S) Notes: TST')
     expect(t).not.toContain('not yet limited')
     expect(pressed(state(2)).map((p) => p[0])).toEqual([
-      'Powercharm', 'Powertalon', 'Attack Boost (S)', 'Attack Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost',
+      'Powercharm', 'Powertalon', 'Attack Boost (S)', 'Attack Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost', 'Status Attack Boost',
       'Armorcharm', 'Armortalon', 'Defense Boost (S)', 'Defense Boost (L)', 'Attack & Defense Boost (S)',
     ])
   })
@@ -225,12 +225,12 @@ describe('BuffsCard', () => {
   })
 
   it('summaries count the buffs that are on, per group and per section; all off reads 0/total', () => {
-    expect(buffs(state(2))).toContain('Songs (5/5)')
-    const allOff = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon', 'song:attack-s', 'song:attack-l', 'song:defense-s', 'song:defense-l', 'song:attack-defense-s', 'song:affinity', 'song:element']
+    expect(buffs(state(2))).toContain('Songs (6/6)')
+    const allOff = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon', 'song:attack-s', 'song:attack-l', 'song:defense-s', 'song:defense-l', 'song:attack-defense-s', 'song:affinity', 'song:element', 'song:status']
       .reduce((c, id) => setToggle(c, id, false), INITIAL_CONTROLS)
     const t = buffs(state(2, null, allOff))
     expect(t).toContain('Items (0/2) Powercharm Powertalon')
-    expect(t).toContain('Songs (0/5)')
+    expect(t).toContain('Songs (0/6)')
     expect(t).toContain('Items (0/2) Armorcharm Armortalon')
     expect(pressed(state(2, null, allOff)).every((p) => p[1] === 'false')).toBe(true)
   })

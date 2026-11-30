@@ -28,11 +28,13 @@ export const BUFF_SOURCES: readonly BuffSource[] = ['skill', 'item', 'song', 'ki
  *   elementMult      percent, multiplies an element value (an (Ele) Atk multiplier)
  *   elementFlat      adds to an element value (after the multipliers)
  *   songElement      percent, final element multiplier
- *   statusPercent    percent, multiplies a status value (the only thing that touches it)
+ *   statusPercent    percent, multiplies a status value
+ *   songStatus       percent, final status multiplier (the Status Attack Boost song), after statusPercent
  *   awaken, sharpnessPlus, weaknessExploit   flags, no value
  *   defensePercent   percent, multiplies base defense (armor + weapon bonus)
  *   defenseFlat      adds to defense (after defensePercent)
  *   songDefense      percent, final defense multiplier
+ *   defenseDownImmunity  flag: negative defensePercent and defenseFlat values are ignored (Iron Wall, Iron Skin)
  *   elementCrit      percent, the crit multiplier m of Elemental Crit (+25 means m = 1.25); element instances only
  *   statusCrit       percent, the crit multiplier m of Status Crit; status instances only
  * The crit factor of an instance is 1 + max(A, 0) * (m - 1), A the final clamped affinity as a fraction, and it is the last
@@ -50,12 +52,14 @@ export const EFFECT_TYPES = {
   elementFlat: 'add',
   songElement: 'mult',
   statusPercent: 'mult',
+  songStatus: 'mult',
   awaken: 'flag',
   sharpnessPlus: 'flag',
   weaknessExploit: 'flag',
   defensePercent: 'mult',
   defenseFlat: 'add',
   songDefense: 'mult',
+  defenseDownImmunity: 'flag',
   elementCrit: 'mult',
   statusCrit: 'mult',
 } as const
@@ -73,12 +77,14 @@ export const EFFECT_AREA: Record<EffectType, BuffArea> = {
   elementFlat: 'attack',
   songElement: 'attack',
   statusPercent: 'attack',
+  songStatus: 'attack',
   awaken: 'attack',
   sharpnessPlus: 'attack',
   weaknessExploit: 'attack',
   defensePercent: 'defense',
   defenseFlat: 'defense',
   songDefense: 'defense',
+  defenseDownImmunity: 'defense',
   elementCrit: 'attack',
   statusCrit: 'attack',
 }
@@ -295,7 +301,11 @@ export const BUFFS: readonly Buff[] = [
     source: 'skill',
     skill: { tree: 5, tiers: [10] },
     toggle: { default: false, condition: 'health below 40%' },
-    effects: [{ type: 'rawPercent', group: 'raw-pct:low-health', value: { 10: 30 } }],
+    // SOURCE: owner. Raw +30% and defense +45, each in the same group as Adrenaline's (best wins across them).
+    effects: [
+      { type: 'rawPercent', group: 'raw-pct:low-health', value: { 10: 30 } },
+      { type: 'defenseFlat', group: 'defense-flat:low-health', value: { 10: 45 } },
+    ],
   },
   // Latent Power (Gloves Off): the stamina effect is not modeled.
   {
@@ -340,6 +350,27 @@ export const BUFFS: readonly Buff[] = [
     toggle: { default: true },
     effects: [{ type: 'defenseFlat', group: 'defense-flat:skill', value: { 10: 10, 15: 15, 20: 20, 25: 25 } }],
   },
+  // Iron Wall and Iron Skin. SOURCE: owner. Iron Wall is Defense Up (L): +20 in the Defense skill's group (best wins), plus
+  // immunity to Defense Down (the flag drops every negative defense value). Iron Skin is the immunity only.
+  {
+    id: 'skill:iron-wall',
+    label: 'Iron Wall',
+    source: 'skill',
+    skill: { tree: 9, tiers: [10] },
+    toggle: { default: true },
+    effects: [
+      { type: 'defenseFlat', group: 'defense-flat:skill', value: { 10: 20 } },
+      { type: 'defenseDownImmunity', group: 'defense-down-immunity' },
+    ],
+  },
+  {
+    id: 'skill:iron-skin',
+    label: 'Iron Skin',
+    source: 'skill',
+    skill: { tree: 62, tiers: [10] },
+    toggle: { default: true },
+    effects: [{ type: 'defenseDownImmunity', group: 'defense-down-immunity' }],
+  },
   // Worrywart (the -10 tier) is not an inverse of Adrenaline and is not modeled.
   {
     id: 'skill:adrenaline',
@@ -348,7 +379,7 @@ export const BUFFS: readonly Buff[] = [
     skill: { tree: 46, tiers: [10, 15] },
     toggle: { default: false, condition: 'health below 40%' },
     effects: [
-      { type: 'defenseFlat', group: 'defense-flat:adrenaline', value: { 10: 40, 15: 45 } },
+      { type: 'defenseFlat', group: 'defense-flat:low-health', value: { 10: 40, 15: 45 } },
       { type: 'rawPercent', group: 'raw-pct:low-health', value: { 15: 30 } },
     ],
   },
@@ -421,7 +452,7 @@ export const BUFFS: readonly Buff[] = [
 
   // Hunting Horn songs. SOURCE: the owner. Encore is always assumed. A song exists only when the equipped horn's notes
   // have a horn.json row with its effect name (`hornEffect`); the other effects of the table (health, resistances, wind
-  // pressure, Divine Protection (chance-based), Status Attack Boost (no value yet)) are ignored.
+  // pressure, Divine Protection (chance-based)) are ignored.
   {
     id: 'song:attack-s',
     label: 'Attack Boost (S)',
@@ -480,6 +511,17 @@ export const BUFFS: readonly Buff[] = [
     hornEffect: 'Elemental Attack Boost',
     toggle: { default: true },
     effects: [{ type: 'songElement', group: 'song:element', value: 20 }],
+  },
+
+  // Status Attack Boost: SOURCE: owner, +13% at encore, a final multiplier after statusPercent (the owner confirmed the
+  // value; the order is an assumption).
+  {
+    id: 'song:status',
+    label: 'Status Attack Boost',
+    source: 'song',
+    hornEffect: 'Status Attack Boost',
+    toggle: { default: true },
+    effects: [{ type: 'songStatus', group: 'song:status', value: 13 }],
   },
 
   // Insect Glaive kinsect buffs: three toggles, and two hidden combinations that carry the values (best wins).

@@ -241,7 +241,7 @@ describe('what the cards list', () => {
   it('Hunting Horn: songs', () => {
     const v = view(102)
     expect(sources(v)).toEqual(['item', 'song'])
-    expect(v.groups[1].buffs.map((b) => b.label)).toEqual(['Attack Boost (S)', 'Attack Boost (L)', 'Defense Boost (S)', 'Defense Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost'])
+    expect(v.groups[1].buffs.map((b) => b.label)).toEqual(['Attack Boost (S)', 'Attack Boost (L)', 'Defense Boost (S)', 'Defense Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost', 'Status Attack Boost'])
     expect(view(100).groups.some((g) => g.source === 'song')).toBe(false)
   })
 

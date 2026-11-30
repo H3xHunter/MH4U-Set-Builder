@@ -87,5 +87,6 @@ export const ALL_SONG_ROWS: HornSong[] = [
   'Defense Boost (L)',
   'Attack & Defense Boost (S)',
   'Elemental Attack Boost',
+  'Status Attack Boost',
   'Health Rec (S) & Affinity Boost',
 ].map((effect1) => ({ notes: ALL_SONGS_NOTES, song: 'WW', effect1, effect2: 'N/A', duration: '', extension: '' }))

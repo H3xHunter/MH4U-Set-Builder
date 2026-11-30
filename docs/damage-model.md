@@ -53,11 +53,13 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
 | `elementMult` | mult (percent) | multiplies an element value ((Ele) Atk) |
 | `elementFlat` | add | added to an element value, after the multipliers |
 | `songElement` | mult (percent) | final element multiplier |
-| `statusPercent` | mult (percent) | multiplies a status value (nothing else touches it) |
+| `statusPercent` | mult (percent) | multiplies a status value |
+| `songStatus` | mult (percent) | the Status Attack Boost song, a final status multiplier after `statusPercent` |
 | `awaken`, `sharpnessPlus`, `weaknessExploit` | flag | no value |
 | `defensePercent` | mult (percent) | multiplies base defense (armor + weapon bonus) |
 | `defenseFlat` | add | added to defense, after `defensePercent` |
 | `songDefense` | mult (percent) | final defense multiplier |
+| `defenseDownImmunity` | flag | negative `defenseFlat` and `defensePercent` values are ignored (Iron Wall, Iron Skin) |
 | `elementCrit` | mult (percent) | the crit multiplier m of Elemental Crit (+25 is m = 1.25), by weapon class; element instances |
 | `statusCrit` | mult (percent) | the crit multiplier m of Status Crit, by weapon class; status instances |
 
@@ -111,7 +113,7 @@ no longer has it (Handicraft switched off).
   Adrenaline +2 (tree 46, 15 points) +30% in group "low-health"; Fortify (tree 96) fainted once +10% / twice +20% and Pro Dirty
   Fencer (tree 139) 1 death +10% / 2 deaths +21%, all in group "death-count" (best wins). All toggles default off.
   Wrath Awoken (tree 5, 10 points) +30% in the same "low-health" group (best wins with Adrenaline +2), default off,
-  "health below 40%". **Source: the owner.**
+  "health below 40%". **Source: the owner.** Its defense side is in the Defense section.
 - Draw and full-health raw skills (**source: the owner**):
   - Punishing Draw (tree 21, 10 points) and Sheath Control (tree 8 "Readiness", 10 points): `rawFlat` +5 each, one group
     "draw-flat" (best wins, so +5 together). Default off, "unsheathe attack". Both exist in the data.
@@ -131,6 +133,16 @@ Source of every number: **the owner, MH4U in-game.** Resistances are not touched
   - Defense skill (tree 32): flat +10 / +15 / +20 / +25 by tier, negative tiers the inverse. Toggle, default on.
   - Adrenaline (tree 46): 10 points (Adrenaline +1) flat +40; 15 points (Adrenaline +2) flat +45 and raw +30%. Toggle,
     default off, "health below 40%". The -10 tier (Worrywart) is not an inverse and is not modeled.
+  - Wrath Awoken (tree 5, 10 points): flat +45 in the same group as Adrenaline's defense ("low-health"; best wins across them, so
+    Wrath with Adrenaline +1 or +2 gives +45, not a sum). One shared buff in both sections, with its own toggle (default off,
+    "health below 40%"). **Source: the owner.**
+  - Iron Wall (tree 9 "Resilience", 10 points): flat +20 in the Defense skill's positive group (best wins with Defense Up),
+    plus immunity to Defense Down. Iron Skin (tree 62 "Def Lock", 10 points): the immunity only, no number of its own. Both
+    toggles default on and show in the Defense section. **Source: the owner.**
+  - **Immunity to Defense Down** is the flag `defenseDownImmunity`: while a skill with it is on, every negative `defenseFlat`
+    and `defensePercent` value is ignored (today only the Defense skill's negative tiers exist). Positive tiers and all other
+    effects stay. The owner said "in that group"; ignoring negatives of any group is the same today and is an assumption.
+    A build with only Iron Skin does not show a defense number by itself (it has no number).
   - Fortify (tree 96, 10 points): two bullets, default off. Fainted once: raw +10%, defense +15%. Fainted twice: raw +20%,
     defense +30%. Both on: the stronger one in each group.
   - Pro Dirty Fencer (tree 139, 10 points): 1 death raw +10%, 2 deaths raw +21%, same group as Fortify's raw. No defense effect.
@@ -162,12 +174,16 @@ whose `notes` equal its own `hornNotes` code (25 codes are in use).
 | Defense Boost (L) | `song:defense-l` | `songDefense` +20% (defense only) | `song:defense` |
 | Attack & Defense Boost (S) | `song:attack-defense-s` | `songRaw` +15% and `songDefense` +15% (one shared toggle) | `song:raw`, `song:defense` |
 | Elemental Attack Boost | `song:element` | `songElement` +20% (element instances only) | `song:element` |
+| Status Attack Boost | `song:status` | `songStatus` +13% at encore (status instances only) | `song:status` |
 | Health Rec (S) & Affinity Boost | `song:affinity` | `affinityAdd` +20 points | `aff:song` |
 
 Inside a group the best wins (S and L do not stack; Attack & Defense (S) competes with the others in each group).
 - **Ignored effects** (not modeled): every other `effect1` (health, recovery, resistances, wind pressure, stamina, hearing,
-  Psychic, Sonic Waves and so on); Divine Protection (chance-based, so it is intentionally not modeled); and Status Attack
-  Boost, which is **pending a value** from the owner. Codes whose only songs are ignored (PCG, POC, WCG, WYG) get none.
+  Psychic, Sonic Waves and so on) and Divine Protection (chance-based, so it is intentionally not modeled). Codes whose only
+  songs are ignored (PCG, WCG, WYG) get none; POC has the Status Attack Boost song.
+- Status Attack Boost: +13% at encore is **the owner's value; the multiplier order is an assumption**:
+  `effective status = shown * statusPercent * (1 + songStatus) * Status Crit factor`. It touches status instances only;
+  raw, EFR, element and defense are unchanged. The availability string is `effect1` "Status Attack Boost" (horn.json).
 - The ids `song:attack-s`, `song:attack-l`, `song:element` and `song:affinity` are unchanged; the labels are the data's effect names.
   The older "Attack and Defense Up" songs gave the defense effect to the attack songs; that was wrong and is removed.
 
@@ -200,8 +216,8 @@ The weapon's `element`, `element2` and (when unlocked) `awaken` are separate ins
     Arcana (tree 140, 10 points: +10%).
   - (Ele) Atk trees 79 Fire, 80 Water, 81 Thunder, 82 Ice, 83 Dragon, only for an instance of the same type:
     10 points x1.05 +40; 15 x1.10 +60; 20 x1.15 +90; -10 is the inverse of the 10 tier (divide by 1.05, subtract 40).
-- **Status** (Poison, Paralysis, Sleep, Blastblight): `effective = shown * statusPercent`. Nothing else applies: no
-  sharpness, no songs, no Elemental, Amplify or (Ele) Atk. A higher value means faster buildup, not more damage.
+- **Status** (Poison, Paralysis, Sleep, Blastblight): `effective = shown * statusPercent * songStatus * Status Crit factor`.
+  Nothing else applies: no sharpness, no other songs, no Elemental, Amplify or (Ele) Atk. A higher value means faster buildup, not more damage.
   - `statusPercent` group (best wins): Status (tree 48: 10 points +12.5%, 15 points +25%, -10 divides by 1.125) and Enlightened
     Blade (tree 140, 10 points: +10%, same group). **The 12.5% and 25% values come from the owner.**
 - An `awaken` element counts only with the `awaken` flag (Awaken tree 17 or Enlightened Blade tree 140 at 10 points).
@@ -230,9 +246,31 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 
 ## Pending
 
-- **Not modeled on purpose:** Iron Skin, Palico and consumable items (demon drug and the like), Felyne Heroics, Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
+- **Not modeled on purpose:** Palico and consumable items (demon drug and the like), Felyne Heroics, Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
 - **Gunner damage**, including the gunner crit values above.
 - **Defense rounding:** the in-game rounding of a fractional defense is unverified; the card shows up to one decimal.
+
+## Non-stacking groups (audit against the owner's table)
+
+Members of one row do not stack with each other; different rows add (add types) or multiply (mult types). The registry's group
+for each row:
+
+| Row | Members | Registry group | Result |
+|---|---|---|---|
+| A | Powercharm +6 | `raw-flat:powercharm` | matches |
+| B | Powertalon +9 | `raw-flat:powertalon` | matches |
+| C, D, E | Demon Drug and Kitchen Atk Up; Might Seed, Might Pill, Cool Cat; Felyne Booster | not in the registry yet | for 4c |
+| F | Attack Up skill tiers | `raw-flat:attack` | matches. Edgemaster (Honed Blade, +20) is in the same group today; pending the owner's answer, not changed |
+| G | Adrenaline, Wrath Awoken (Felyne Heroics x1.35 is for 4c) | raw: `raw-pct:low-health`; defense: `defense-flat:low-health` | matches (Adrenaline's defense group was renamed from `defense-flat:adrenaline` so it is shared with Wrath) |
+| H | Hunting Horn attack songs (S, L, and the attack part of Attack & Defense (S)) | `song:raw` | matches |
+| I | Fortify | `raw-pct:death-count` (raw), `defense-pct:fortify` (defense) | matches. Pro Dirty Fencer, which is not in the table, shares `raw-pct:death-count` as the owner said earlier |
+| J | Challenger, Peak Performance, Prudence (Fleet Feet), Latent Power | see below | not changed: the owner decides the comparison rule |
+
+Group J today: Challenger (tree 26) `rawFlat` +10 (10 points) / +25 (15 points) in `raw-flat:challenger`, and `affinityAdd`
++10 / +20 in `aff:challenger`; Peak Performance (tree 55) `rawFlat` +20 in `full-health`; Prudence (tree 13, "Fleet Feet")
+`rawFlat` +20 in `full-health` (so it does not stack with Peak Performance); Latent Power (tree 25) `affinityAdd` +30 / +50 in
+`aff:latent-power`. So the raw ones are in different groups (Challenger's flat adds to the full-health one) and the affinity
+ones are in different groups (they add).
 
 ## Assumptions (not confirmed by the owner)
 
@@ -240,7 +278,7 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 2. The element percent group and the (Ele) Atk multiplier multiply together.
 3. A negative tier inside a group applies on top of the best positive one. For a mult group a negative tier divides, so
    Amplify +10% with Elemental -10% cancels exactly.
-4. Encore is always assumed for songs; durations and extensions in the data are not used.
+4. Encore is always assumed for songs; durations and extensions in the data are not used. The status song multiplies after the status percent (the order is assumed).
 5. Element damage is floored at 0 (a negative (Ele) Atk tier on a very low element value could otherwise go negative).
 6. The default sharpness color is the highest one; the real gauge position is a user choice.
 7. Gunners get no result, elements included.

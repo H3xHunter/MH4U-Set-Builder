@@ -9,7 +9,7 @@ import { hunterTypeOfClass } from './weaponClass'
  * The numbers live in buffRegistry.ts and damageTables.ts (the owner's); this file only collects the active effects,
  * groups them and combines them by type. The order in words: raw percent, then raw flat, then the song multiplier,
  * sharpness and crit; affinity adds up on its own; each element instance takes its percent, multiplier and flat, then
- * the song and sharpness multipliers; a status instance takes only its status percent; Elemental Crit and Status Crit are the
+ * the song and sharpness multipliers; a status instance takes its status percent and the status song; Elemental Crit and Status Crit are the
  * last multiplier of their instance kind. The full formula, the effect
  * types and the assumptions are in docs/damage-model.md.
  * Blademasters only: a gunner gets `ok: false`. Nothing here depends on motion values or monster hitzones.
@@ -326,9 +326,10 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor, horn 
   const instances = slots.flatMap(([slot, e]): InstanceResult[] => {
     if (!e) return []
     if (T.STATUS_TYPES.includes(e.type)) {
-      // A status is touched by statusPercent only: no sharpness, songs or element skills.
+      // A status takes statusPercent, the Status Attack Boost song and Status Crit: no sharpness, element skills or other songs.
       const critFactor = instanceCrit('statusCrit')
-      return [{ kind: 'status', slot, type: e.type, shownBase: e.value, effectiveShown: e.value * combine(active, 'statusPercent') * critFactor, critFactor }]
+      const effectiveShown = e.value * combine(active, 'statusPercent') * combine(active, 'songStatus') * critFactor
+      return [{ kind: 'status', slot, type: e.type, shownBase: e.value, effectiveShown, critFactor }]
     }
     if (!T.ELEMENT_TYPES.includes(e.type)) return []
     // ASSUMPTION: element damage never goes below 0.
@@ -383,7 +384,10 @@ export interface DefenseResult {
 
 /** pre = base * percent groups + flat groups; total = pre * song. Resistances are not touched. */
 export function calculateDefense({ base, weaponClass, hornNotes = null, horn, skills, toggles }: DefenseInput, registry: Registry = BUFFS): DefenseResult {
-  const active = activeEffects(gearOf(weaponClass === null ? null : { class: weaponClass, hornNotes }, horn), skills, toggles, registry)
+  const all = activeEffects(gearOf(weaponClass === null ? null : { class: weaponClass, hornNotes }, horn), skills, toggles, registry)
+  // Immunity to Defense Down (Iron Wall, Iron Skin): negative defense percent and flat values are ignored.
+  const immune = hasFlag(all, 'defenseDownImmunity')
+  const active = immune ? all.filter((e) => !((e.type === 'defenseFlat' && e.v < 0) || (e.type === 'defensePercent' && e.v < 1))) : all
   const percentFactor = combine(active, 'defensePercent')
   const flatTotal = combine(active, 'defenseFlat')
   const songFactor = combine(active, 'songDefense')
@@ -395,6 +399,6 @@ export function calculateDefense({ base, weaponClass, hornNotes = null, horn, sk
     preSong,
     songFactor,
     total: preSong * songFactor,
-    fromSkills: active.some((e) => e.source === 'skill' && EFFECT_AREA[e.type] === 'defense'),
+    fromSkills: active.some((e) => e.source === 'skill' && EFFECT_AREA[e.type] === 'defense' && EFFECT_TYPES[e.type] !== 'flag'),
   }
 }

@@ -28,7 +28,7 @@ const EXPECTED: Record<string, string[]> = {
   PGB: ['song:defense-l'],
   PGR: ['song:attack-l'],
   POB: ['song:attack-defense-s', 'song:defense-l'],
-  POC: [],
+  POC: ['song:status'],
   POG: ['song:affinity'],
   POR: ['song:attack-l'],
   POY: ['song:element'],
@@ -134,7 +134,7 @@ describe('song arithmetic (explicit toggles, items off)', () => {
 
   it('a Great Sword with a song toggled on gets no song effect', () => {
     const gs = real(5014)
-    const all = ['song:attack-s', 'song:attack-l', 'song:defense-s', 'song:defense-l', 'song:attack-defense-s', 'song:affinity', 'song:element']
+    const all = ['song:attack-s', 'song:attack-l', 'song:defense-s', 'song:defense-l', 'song:attack-defense-s', 'song:affinity', 'song:element', 'song:status']
     expect(dmg(gs, all).efrTrue).toBeCloseTo(240 * 1.32 * 1.075, 9)
     expect(def(gs, all).total).toBe(700)
   })
