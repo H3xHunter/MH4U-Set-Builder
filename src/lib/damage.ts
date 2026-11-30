@@ -120,6 +120,8 @@ const toggleState = (b: Buff, toggles: DamageToggles): boolean =>
 export interface ToggleEntry {
   id: string
   label: string
+  /** The registry's short name, when it has one. */
+  short: string | null
   condition: string | null
   default: boolean
   /** The Buffs card sections the buff shows in; the same id is the same state in each. */
@@ -145,6 +147,7 @@ export function listToggles(
       .map((b) => ({
         id: b.id,
         label: tierName(b) ?? b.label,
+        short: b.short ?? null,
         condition: b.toggle?.condition ?? null,
         default: b.toggle?.default ?? true,
         areas: buffAreas(b, registry),

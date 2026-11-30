@@ -228,13 +228,13 @@ describe('what the cards list', () => {
     expect(sources(view(100))).toEqual(['item'])
     const v = view(100, 'attackL')
     expect(sources(v)).toEqual(['skill', 'item'])
-    expect(v.groups[0].buffs).toEqual([{ id: 'skill:attack', label: 'Attack Up (L)', condition: null, default: true, areas: ['attack'] }])
+    expect(v.groups[0].buffs).toEqual([{ id: 'skill:attack', label: 'Attack Up (L)', short: null, condition: null, default: true, areas: ['attack'] }])
     expect(v.groups[1].buffs.map((b) => [b.id, b.default])).toEqual(ITEMS.map((id) => [id, true]))
   })
 
   it('a conditional skill carries its condition', () => {
     expect(view(100, 'challenger').groups[0].buffs).toEqual([
-      { id: 'skill:challenger', label: 'Challenger +2', condition: 'raged monster', default: true, areas: ['attack'] },
+      { id: 'skill:challenger', label: 'Challenger +2', short: null, condition: 'raged monster', default: true, areas: ['attack'] },
     ])
   })
 

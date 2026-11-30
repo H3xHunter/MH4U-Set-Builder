@@ -95,6 +95,8 @@ export interface Effect {
 export interface Buff {
   id: string
   label: string
+  /** Optional shorter name for the compact chips; the full label stays the accessible name. */
+  short?: string
   source: BuffSource
   /** The tree's total points must reach one of these tiers (negative tiers included) for the buff to exist. */
   skill?: { tree: number; tiers: readonly number[] }

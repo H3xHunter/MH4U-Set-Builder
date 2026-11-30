@@ -189,7 +189,7 @@ describe('listToggles', () => {
     expect(listToggles(gs, { 26: 9 }).map((g) => g.source)).toEqual(['item'])
     const withChallenger = listToggles(gs, { 26: 10 })
     expect(withChallenger.map((g) => g.source)).toEqual(['skill', 'item'])
-    expect(withChallenger[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger', condition: 'raged monster', default: true, areas: ['attack'] }])
+    expect(withChallenger[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger', short: null, condition: 'raged monster', default: true, areas: ['attack'] }])
     expect(withChallenger[1].buffs.map((b) => b.default)).toEqual([true, true, true, true])
   })
 

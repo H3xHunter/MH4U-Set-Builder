@@ -6,7 +6,8 @@ import { chooseSharpness, computeDamage, INITIAL_CONTROLS, setToggle, type Damag
 import { deriveBuild } from '@/state/derive'
 import { mkArmor, mkData, mkWeapon } from '@/state/fixtures'
 import type { DamageState } from '@/state/useDamageControls'
-import { BuffsCard } from './BuffsCard'
+import type { ToggleEntry } from '@/lib/damage'
+import { BuffChip, BuffGroup, BuffsCard, OPEN_MAX_ENTRIES } from './BuffsCard'
 import { DamageCard } from './DamageCard'
 
 const tree = (id: number, name: string, tiers: [number, string][]): SkillTree => ({
@@ -145,7 +146,7 @@ describe('BuffsCard', () => {
     const t = buffs(d)
     expect(t).toContain('Buffs')
     expect(t).toContain('Reset buffs')
-    expect(t).toContain('Attack Skills Attack Up (L) Items Powercharm Powertalon Defense Items Armorcharm Armortalon')
+    expect(t).toContain('Attack Skills (1/1) Attack Up (L) Items (2/2) Powercharm Powertalon Defense Items (2/2) Armorcharm Armortalon')
     expect(t).not.toContain('Songs')
     expect(t).not.toContain('Kinsect')
     expect(pressed(d)).toEqual([['Attack Up (L)', 'true'], ['Powercharm', 'true'], ['Powertalon', 'true'], ['Armorcharm', 'true'], ['Armortalon', 'true']])
@@ -157,7 +158,7 @@ describe('BuffsCard', () => {
   })
 
   it('a conditional skill shows its condition', () => {
-    expect(pressed(state(1, 3))).toContainEqual(['Challenger +2: raged monster', 'true'])
+    expect(pressed(state(1, 3))).toContainEqual(['Challenger +2· raged monster', 'true'])
   })
 
   it('Hunting Horn: songs in both sections, with the note about notes', () => {
@@ -171,7 +172,7 @@ describe('BuffsCard', () => {
   })
 
   it('Insect Glaive: kinsect toggles and the combination text, for all four states', () => {
-    expect(buffs(state(3))).toContain('Kinsect Red White Orange Triple Up: +25% raw, +8% defense')
+    expect(buffs(state(3))).toContain('Kinsect (3/3) Red White Orange Triple Up: +25% raw, +8% defense')
     const noOrange = setToggle(INITIAL_CONTROLS, 'kinsect:orange', false)
     expect(buffs(state(3, null, noOrange))).toContain('Red + White: +20% raw')
     const noRed = setToggle(INITIAL_CONTROLS, 'kinsect:red', false)
@@ -183,12 +184,73 @@ describe('BuffsCard', () => {
   it('no weapon: attack buffs say to equip one; the Defense section and Reset buffs are still there', () => {
     const t = buffs(state(null))
     expect(t).toContain('Equip a weapon to see attack buffs.')
-    expect(t).toContain('Defense Items Armorcharm Armortalon')
+    expect(t).toContain('Defense Items (2/2) Armorcharm Armortalon')
     expect(t).toContain('Reset buffs')
   })
 
-  it('every bullet has a check box (not only color) and visible text', () => {
+  it('every chip has a dot (not only color) and visible text', () => {
     const h = html(<BuffsCard dmg={state(1, 1)} />)
-    expect(h.match(/<svg/g)).toHaveLength(5)
+    expect(h.match(/<svg/g)).toBeNull()
+    expect(h.match(/<span aria-hidden="true" class="size-2.5/g)).toHaveLength(5)
+  })
+
+  it('summaries count the buffs that are on, per group and per section; all off reads 0/total', () => {
+    expect(buffs(state(2))).toContain('Songs (4/4)')
+    const allOff = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon', 'song:attack-s', 'song:attack-l', 'song:affinity', 'song:element']
+      .reduce((c, id) => setToggle(c, id, false), INITIAL_CONTROLS)
+    const t = buffs(state(2, null, allOff))
+    expect(t).toContain('Items (0/2) Powercharm Powertalon')
+    expect(t).toContain('Songs (0/4)')
+    expect(t).toContain('Items (0/2) Armorcharm Armortalon')
+    expect(pressed(state(2, null, allOff)).every((p) => p[1] === 'false')).toBe(true)
+  })
+
+  it('every group of a small build is open; the markup keeps the toggles and the Reset button', () => {
+    const h = html(<BuffsCard dmg={state(2)} />)
+    expect(h.match(/<details open=""/g)).toHaveLength(4)
+    expect(h).toContain('Reset buffs')
+  })
+})
+
+describe('BuffChip', () => {
+  const entry = (over: Partial<ToggleEntry> = {}): ToggleEntry => ({ id: 'x', label: 'Full Name', short: null, condition: null, default: true, areas: ['attack'], ...over })
+  const chip = (e: ToggleEntry, on: boolean) => html(<BuffChip entry={e} on={on} onChange={noop} />)
+
+  it('on: pressed with a filled dot; off: not pressed with a hollow dot', () => {
+    expect(chip(entry(), true)).toMatch(/aria-pressed="true"[\s\S]*border-primary bg-primary/)
+    const off = chip(entry(), false)
+    expect(off).toContain('aria-pressed="false"')
+    expect(off).toContain('border-muted-foreground')
+    expect(off).not.toContain('bg-primary"')
+  })
+
+  it('shows the condition as secondary text inside the chip', () => {
+    expect(text(<BuffChip entry={entry({ label: 'Challenger', condition: 'raged monster' })} on onChange={noop} />)).toContain('Challenger · raged monster')
+  })
+
+  it('shows the label without a short name, and no aria-label', () => {
+    const h = chip(entry(), true)
+    expect(h).toContain('Full Name')
+    expect(h).not.toContain('aria-label')
+  })
+
+  it('shows the short name when there is one, with the full label as the accessible name', () => {
+    const h = chip(entry({ short: 'Short' }), true)
+    expect(text(<BuffChip entry={entry({ short: 'Short' })} on onChange={noop} />)).toBe(' Short ')
+    expect(h).toContain('aria-label="Full Name"')
+    expect(chip(entry({ short: 'Short', condition: 'raged' }), true)).toContain('aria-label="Full Name: raged"')
+  })
+})
+
+describe('BuffGroup default open state', () => {
+  const many = (n: number): ToggleEntry[] =>
+    Array.from({ length: n }, (_, i) => ({ id: `b${i}`, label: `Buff ${i}`, short: null, condition: null, default: true, areas: ['attack'] }))
+  const group = (n: number) => html(<BuffGroup source="skill" entries={many(n)} toggles={{}} onToggle={noop} />)
+
+  it('opens at the threshold and closes above it', () => {
+    expect(OPEN_MAX_ENTRIES).toBe(6)
+    expect(group(6)).toContain('<details open="">')
+    expect(group(7)).toContain('<details>')
+    expect(group(7)).toContain('Skills (7/7)')
   })
 })
