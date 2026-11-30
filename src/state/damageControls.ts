@@ -1,6 +1,6 @@
 import type { HornSong, SkillTree } from '@/data/types'
 import { BUFFS } from '@/lib/buffRegistry'
-import { activeKinsect, defaultToggles, listToggles, type Registry } from '@/lib/damage'
+import { activeKinsect, defaultToggles, listToggles, overriddenBuffs, type Registry } from '@/lib/damage'
 import { deriveDamage, deriveDefense, skillTotals } from './damage'
 import type { DerivedBuild } from './derive'
 
@@ -60,6 +60,8 @@ export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], cont
   return {
     weapon,
     result,
+    /** Ids of the buffs an exclusive set overwrites (still toggleable, but they apply nothing). */
+    overridden: weapon ? overriddenBuffs({ weapon, skills: totals, toggles, sharpnessColor: color, horn }) : [],
     defense: deriveDefense(d, toggles, horn),
     groups: listToggles(weapon, totals, undefined, trees, horn),
     toggles,

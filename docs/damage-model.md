@@ -36,6 +36,7 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
   the Defense section.
 - A skill effect's `value` is per positive tier. A negative tier `-n` uses the value of tier `n` inverted: negated for an
   add type, divided for a mult type (percent `p` is the factor `1 + p/100`). Negative tiers are never written as separate numbers.
+- **Exclusive sets:** buffs with the same `exclusiveSet` overwrite each other: only one applies, as a whole (see "Non-stacking groups").
 - **Groups:** inside a group (per effect type) the best positive value wins and the worst negative one still applies on top.
   Then add types sum their groups and mult types multiply them.
 - **Ids are a storage format** (toggle states will be saved by id): they match `/^[a-z0-9:_.-]{1,64}$/` and must never be
@@ -264,13 +265,19 @@ for each row:
 | G | Adrenaline, Wrath Awoken (Felyne Heroics x1.35 is for 4c) | raw: `raw-pct:low-health`; defense: `defense-flat:low-health` | matches (Adrenaline's defense group was renamed from `defense-flat:adrenaline` so it is shared with Wrath) |
 | H | Hunting Horn attack songs (S, L, and the attack part of Attack & Defense (S)) | `song:raw` | matches |
 | I | Fortify | `raw-pct:death-count` (raw), `defense-pct:fortify` (defense) | matches. Pro Dirty Fencer, which is not in the table, shares `raw-pct:death-count` as the owner said earlier |
-| J | Challenger, Peak Performance, Prudence (Fleet Feet), Latent Power | see below | not changed: the owner decides the comparison rule |
+| J | Challenger, Peak Performance, Prudence (Fleet Feet), Latent Power | exclusive set `overwrite:j` | only one applies, as a whole (see below) |
 
-Group J today: Challenger (tree 26) `rawFlat` +10 (10 points) / +25 (15 points) in `raw-flat:challenger`, and `affinityAdd`
-+10 / +20 in `aff:challenger`; Peak Performance (tree 55) `rawFlat` +20 in `full-health`; Prudence (tree 13, "Fleet Feet")
-`rawFlat` +20 in `full-health` (so it does not stack with Peak Performance); Latent Power (tree 25) `affinityAdd` +30 / +50 in
-`aff:latent-power`. So the raw ones are in different groups (Challenger's flat adds to the full-health one) and the affinity
-ones are in different groups (they add).
+Group J is an **exclusive set** (`exclusiveSet: 'overwrite:j'` on the four entries): the skills overwrite each other in game, so
+only ONE of them applies, as a whole buff (all of its effects, such as Challenger's raw and its affinity), and the others apply
+nothing. **The one-only rule is the owner's. The winner rule is an assumption: the member whose full calculation gives the highest
+EFR wins, and a tie goes to registry order.** `overriddenBuffs` (damage.ts) finds the members that are available, switched on
+and have points (more than one), evaluates the calculation with each member alone and keeps the best; `calculateDamage` and the
+Buffs card use that same helper. The loser chips stay toggleable and read "(overridden)" (also in their accessible name).
+Numbers: Challenger (tree 26) `rawFlat` +10 (10 points) / +25 (15 points) and `affinityAdd` +10 / +20; Peak Performance (tree 55)
+`rawFlat` +20 and Prudence (tree 13, "Fleet Feet") `rawFlat` +20, both still in the group `full-health`; Latent Power (tree 25)
+`affinityAdd` +30 / +50. None of them has a defense effect, so defense is untouched. Peak with Prudence tie at the same EFR, so Peak
+(first in the registry) wins and Prudence reads "(overridden)"; the number is the same as before. A build with only one member
+active gives exactly the old numbers.
 
 ## Assumptions (not confirmed by the owner)
 

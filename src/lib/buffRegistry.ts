@@ -119,6 +119,11 @@ export interface Buff {
   skill?: { tree: number; tiers: readonly number[] }
   /** Weapon classes the buff exists for. Absent: every class. */
   classes?: readonly string[]
+  /**
+   * Buffs with the same set id overwrite each other: only one applies, as a whole (all its effects), and the others apply
+   * nothing. The one-only rule is the owner's; the winner (the highest EFR, ties to registry order) is an assumption.
+   */
+  exclusiveSet?: string
   /** A horn song: exists only while the equipped horn's notes have a horn.json row with this effect1 name. */
   hornEffect?: string
   /** Absent: always on whenever available. */
@@ -127,6 +132,8 @@ export interface Buff {
 }
 
 const GLAIVE = ['Insect Glaive'] as const
+/** Challenger, Peak Performance, Prudence (Fleet Feet) and Latent Power overwrite each other (owner). */
+const EXCLUSIVE_J = 'overwrite:j'
 
 const eleAtk = (id: string, tree: number, element: string): Buff => ({
   id: `skill:${id}`,
@@ -173,6 +180,7 @@ export const BUFFS: readonly Buff[] = [
     id: 'skill:challenger',
     label: 'Challenger',
     source: 'skill',
+    exclusiveSet: EXCLUSIVE_J,
     skill: { tree: 26, tiers: [10, 15] },
     toggle: { default: true, condition: 'raged monster' },
     effects: [
@@ -283,6 +291,7 @@ export const BUFFS: readonly Buff[] = [
     id: 'skill:peak-performance',
     label: 'Peak Performance',
     source: 'skill',
+    exclusiveSet: EXCLUSIVE_J,
     skill: { tree: 55, tiers: [10] },
     toggle: { default: true, condition: 'full health' },
     effects: [{ type: 'rawFlat', group: 'full-health', value: { 10: 20 } }],
@@ -291,6 +300,7 @@ export const BUFFS: readonly Buff[] = [
     id: 'skill:fleet-feet',
     label: 'Fleet Feet',
     source: 'skill',
+    exclusiveSet: EXCLUSIVE_J,
     skill: { tree: 13, tiers: [10] },
     toggle: { default: true, condition: 'full health' },
     effects: [{ type: 'rawFlat', group: 'full-health', value: { 10: 20 } }],
@@ -312,6 +322,7 @@ export const BUFFS: readonly Buff[] = [
     id: 'skill:latent-power',
     label: 'Latent Power',
     source: 'skill',
+    exclusiveSet: EXCLUSIVE_J,
     skill: { tree: 25, tiers: [10, 15] },
     toggle: { default: false, condition: 'Latent Power active (90 s)' },
     effects: [{ type: 'affinityAdd', group: 'aff:latent-power', value: { 10: 30, 15: 50 } }],

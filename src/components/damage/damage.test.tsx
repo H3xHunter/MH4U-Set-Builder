@@ -43,6 +43,7 @@ const armors = [
   mkArmor(2, 'head', 0, { skills: { '29': 10 } }),
   mkArmor(3, 'head', 0, { skills: { '26': 15 } }),
   mkArmor(4, 'head', 0, { skills: { '130': 10 } }),
+  mkArmor(5, 'head', 0, { skills: { '26': 15, '55': 10, '25': 15 } }),
 ]
 const ctx: BuildContext = { data: mkData({ skills: trees, armor: armors, weapons }), charms: [] }
 
@@ -239,6 +240,33 @@ describe('BuffsCard', () => {
     const h = html(<BuffsCard dmg={state(2)} />)
     expect(h.match(/<details open=""/g)).toHaveLength(4)
     expect(h).toContain('Reset buffs')
+  })
+})
+
+describe('overridden buffs (exclusive set)', () => {
+  // Great Sword (true raw 240, affinity 30, white), Powercharm and Powertalon on (+15 raw). Challenger 15: raw 280, affinity 50,
+  // 280 * 1.32 * 1.125 = 415.8 (the winner); Peak: 275 * 1.32 * 1.075 = 390.225; Latent Power: affinity 80, 255 * 1.32 * 1.2 = 403.92.
+  const on = setToggle(INITIAL_CONTROLS, 'skill:latent-power', true)
+  const chip = (d: DamageState, name: string) => pressed(d).find((p) => p[0].startsWith(name))?.[0] ?? ''
+  const pressed = (d: DamageState) => [...html(<BuffsCard dmg={d} />).matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[2].replace(/<[^>]+>/g, ''), m[1]])
+
+  it('the suffix appears only on the losers, and the chips stay toggleable', () => {
+    const d = state(1, 5, on)
+    expect(d.overridden).toEqual(['skill:peak-performance', 'skill:latent-power'])
+    expect(chip(d, 'Challenger')).not.toContain('overridden')
+    expect(chip(d, 'Peak Performance')).toContain('(overridden)')
+    expect(chip(d, 'Latent Power')).toContain('(overridden)')
+    const h = html(<BuffsCard dmg={d} />)
+    expect(h).toContain('aria-label="Peak Performance: full health (overridden)"')
+    expect(h).not.toContain('aria-label="Challenger')
+    expect(h.match(/aria-pressed="true"/g)?.length).toBeGreaterThan(3) // overridden chips are still on
+    expect(d.result?.ok && d.result.efrTrue).toBeCloseTo(415.8, 6) // Challenger: (240 + 15 items + 25) * 1.32 * 1.125
+  })
+
+  it('no suffix when only one of them is active', () => {
+    const d = state(1, 5)
+    expect(d.overridden).toEqual(['skill:peak-performance']) // Latent Power is off by default: Challenger beats Peak
+    expect(html(<BuffsCard dmg={state(1, 3)} />)).not.toContain('overridden')
   })
 })
 

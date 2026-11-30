@@ -22,13 +22,25 @@ function BuffSection({ title, children }: { title: string; children: ReactNode }
 }
 
 /** A pill toggle: filled dot when on, hollow when off (never color alone), with the condition as small text. */
-export function BuffChip({ entry, on, onChange }: { entry: ToggleEntry; on: boolean; onChange: (on: boolean) => void }) {
+export function BuffChip({
+  entry,
+  on,
+  onChange,
+  overridden = false,
+}: {
+  entry: ToggleEntry
+  on: boolean
+  onChange: (on: boolean) => void
+  /** Another buff of its exclusive set applies instead: the chip stays toggleable and says so. */
+  overridden?: boolean
+}) {
   const name = entry.short ?? entry.label
+  const full = entry.condition ? `${entry.label}: ${entry.condition}` : entry.label
   return (
     <button
       type="button"
       aria-pressed={on}
-      aria-label={entry.short ? (entry.condition ? `${entry.label}: ${entry.condition}` : entry.label) : undefined}
+      aria-label={overridden ? `${full} (overridden)` : entry.short ? full : undefined}
       onClick={() => onChange(!on)}
       className={cn(
         'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -38,6 +50,7 @@ export function BuffChip({ entry, on, onChange }: { entry: ToggleEntry; on: bool
       <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-full border', on ? 'border-primary bg-primary' : 'border-muted-foreground')} />
       {name}
       {entry.condition && <span className="text-[11px] text-muted-foreground">{`· ${entry.condition}`}</span>}
+      {overridden && <span className="text-[11px] text-muted-foreground">(overridden)</span>}
     </button>
   )
 }
@@ -52,12 +65,14 @@ export function BuffGroup({
   toggles,
   onToggle,
   note,
+  overridden = [],
 }: {
   source: BuffSource
   entries: ToggleEntry[]
   toggles: Record<string, boolean>
   onToggle: (id: string, on: boolean) => void
   note?: ReactNode
+  overridden?: readonly string[]
 }) {
   const [open, setOpen] = useState(entries.length <= OPEN_MAX_ENTRIES)
   const state = (e: ToggleEntry) => toggles[e.id] ?? e.default
@@ -69,7 +84,7 @@ export function BuffGroup({
       </summary>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {entries.map((e) => (
-          <BuffChip key={e.id} entry={e} on={state(e)} onChange={(on) => onToggle(e.id, on)} />
+          <BuffChip key={e.id} entry={e} on={state(e)} onChange={(on) => onToggle(e.id, on)} overridden={overridden.includes(e.id)} />
         ))}
       </div>
       {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
@@ -91,6 +106,7 @@ function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
           entries={g.buffs}
           toggles={dmg.toggles}
           onToggle={dmg.setToggle}
+          overridden={dmg.overridden}
           note={g.source === 'song' ? `Notes: ${dmg.weapon?.hornNotes}` : g.source === 'kinsect' ? kinsectText(dmg.kinsect) : undefined}
         />
       ))}

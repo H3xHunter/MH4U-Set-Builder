@@ -290,7 +290,38 @@ const hasFlag = (active: Active[], type: EffectType) => active.some((e) => e.typ
 const baseAffinity = (w: Weapon): number =>
   w.affinityOptions ? (w.affinityOptions[0] + w.affinityOptions[1]) / 2 : (w.affinity ?? 0)
 
-export function calculateDamage({ weapon, skills, toggles, sharpnessColor, horn }: DamageInput, registry: Registry = BUFFS): DamageResult {
+/**
+ * The buffs that an exclusive set overwrites. For each set, the members that are available and on (more than one) are each
+ * evaluated alone, with the other members of the set removed, and the one with the highest EFR wins; a tie goes to registry
+ * order. Returns the ids of the others. (A result that is not ok cannot be compared: nothing is overwritten.)
+ */
+export function overriddenBuffs(input: DamageInput, registry: Registry = BUFFS): string[] {
+  const gear = gearOf(input.weapon, input.horn)
+  let rest = registry
+  const lost: string[] = []
+  for (const set of new Set(registry.flatMap((b) => b.exclusiveSet ?? []))) {
+    const members = rest.filter((b) => b.exclusiveSet === set && isAvailable(b, gear, input.skills) && toggleState(b, input.toggles))
+    if (members.length < 2) continue
+    let best = members[0]
+    let bestEfr = -Infinity
+    for (const m of members) {
+      const r = damageOf(input, rest.filter((b) => b.exclusiveSet !== set || b.id === m.id))
+      if (!r.ok) return lost
+      if (r.efrTrue > bestEfr) [best, bestEfr] = [m, r.efrTrue]
+    }
+    const out = members.filter((m) => m !== best).map((m) => m.id)
+    lost.push(...out)
+    rest = rest.filter((b) => !out.includes(b.id))
+  }
+  return lost
+}
+
+export function calculateDamage(input: DamageInput, registry: Registry = BUFFS): DamageResult {
+  const out = overriddenBuffs(input, registry)
+  return damageOf(input, out.length === 0 ? registry : registry.filter((b) => !out.includes(b.id)))
+}
+
+function damageOf({ weapon, skills, toggles, sharpnessColor, horn }: DamageInput, registry: Registry): DamageResult {
   const r0 = trueRaw(weapon)
   if (r0 === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
   if (hunterTypeOfClass(weapon.class) !== 'blade') return { ok: false, reason: 'Gunner damage is not modeled yet.', trueRaw: r0 }
