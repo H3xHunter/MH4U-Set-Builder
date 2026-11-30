@@ -1,4 +1,4 @@
-import type { SkillTree, Weapon } from '@/data/types'
+import type { HornSong, SkillTree, Weapon } from '@/data/types'
 import { BUFF_SOURCES, BUFFS, buffAreas, EFFECT_AREA, EFFECT_TYPES, type Buff, type BuffArea, type BuffSource, type Effect, type EffectType } from './buffRegistry'
 import * as T from './damageTables'
 import { activeTier } from './skills'
@@ -59,6 +59,8 @@ export interface DamageInput {
   toggles: DamageToggles
   /** Sharpness color 0..6; used only if it has points in the active bar, else the default (top color). */
   sharpnessColor?: number
+  /** The horn_melodies rows: a horn plays the songs of the rows whose notes equal its own. Default: none, so no song is available. */
+  horn?: readonly HornSong[]
 }
 
 export interface InstanceResult {
@@ -113,9 +115,31 @@ export function trueRaw(weapon: Pick<Weapon, 'attack' | 'class'>): number | null
 const tierOf = (b: Buff, skills: SkillTotals): number | null =>
   b.skill ? (activeTier(b.skill.tiers.map((points) => ({ points, name: '' })), skills[b.skill.tree] ?? 0)?.points ?? null) : null
 
-/** A buff exists for this build: its class fits (a class-limited buff needs a weapon) and its skill reaches a tier. */
-const isAvailable = (b: Buff, weaponClass: string | null, skills: SkillTotals): boolean =>
-  (!b.classes || (weaponClass !== null && b.classes.includes(weaponClass))) && (!b.skill || tierOf(b, skills) !== null)
+/** What the equipped weapon allows: its class, and the song effect names its horn can play (empty for a non-horn). */
+interface Gear {
+  weaponClass: string | null
+  songs: ReadonlySet<string>
+}
+
+/** The effect names (effect1) of the horn rows whose notes equal the weapon's note code; none for a weapon without notes. */
+export function hornSongs(weapon: Pick<Weapon, 'hornNotes'> | null, horn: readonly HornSong[] = []): ReadonlySet<string> {
+  const notes = weapon?.hornNotes
+  return new Set(notes ? horn.filter((r) => r.notes === notes).map((r) => r.effect1) : [])
+}
+
+const gearOf = (weapon: Pick<Weapon, 'class' | 'hornNotes'> | null, horn: readonly HornSong[] = []): Gear => ({
+  weaponClass: weapon?.class ?? null,
+  songs: hornSongs(weapon, horn),
+})
+
+/**
+ * A buff exists for this build: its class fits (a class-limited buff needs a weapon), a song buff's effect is played by
+ * the horn's notes, and a skill buff's skill reaches a tier.
+ */
+const isAvailable = (b: Buff, gear: Gear, skills: SkillTotals): boolean =>
+  (!b.classes || (gear.weaponClass !== null && b.classes.includes(gear.weaponClass))) &&
+  (!b.hornEffect || gear.songs.has(b.hornEffect)) &&
+  (!b.skill || tierOf(b, skills) !== null)
 
 const toggleState = (b: Buff, toggles: DamageToggles): boolean =>
   Object.hasOwn(toggles, b.id) && typeof toggles[b.id] === 'boolean' ? toggles[b.id] : (b.toggle?.default ?? true)
@@ -140,13 +164,15 @@ export function listToggles(
   skills: SkillTotals,
   registry: Registry = BUFFS,
   trees: readonly SkillTree[] = [],
+  horn: readonly HornSong[] = [],
 ): { source: BuffSource; buffs: ToggleEntry[] }[] {
   const tierName = (b: Buff): string | undefined =>
     b.skill ? activeTier(trees.find((t) => t.id === b.skill?.tree)?.tiers ?? [], skills[b.skill.tree] ?? 0)?.name : undefined
+  const gear = gearOf(weapon, horn)
   return BUFF_SOURCES.map((source) => ({
     source,
     buffs: registry
-      .filter((b) => b.source === source && b.toggle && isAvailable(b, weapon?.class ?? null, skills))
+      .filter((b) => b.source === source && b.toggle && isAvailable(b, gear, skills))
       .map((b) => ({
         id: b.id,
         label: tierName(b) ?? b.label,
@@ -159,8 +185,8 @@ export function listToggles(
 }
 
 /** The buffs in effect (available for this build and switched on) and their ids. */
-function buffsOn(weaponClass: string | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
-  const on = registry.filter((b) => isAvailable(b, weaponClass, skills) && toggleState(b, toggles))
+function buffsOn(gear: Gear, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
+  const on = registry.filter((b) => isAvailable(b, gear, skills) && toggleState(b, toggles))
   return { on, ids: new Set(on.map((b) => b.id)) }
 }
 
@@ -179,7 +205,7 @@ export interface KinsectCombo {
  * gives both, like Triple Up). Empty when no combination is active.
  */
 export function activeKinsect(weapon: Weapon | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry = BUFFS): KinsectCombo[] {
-  const { on, ids } = buffsOn(weapon?.class ?? null, skills, toggles, registry)
+  const { on, ids } = buffsOn(gearOf(weapon), skills, toggles, registry)
   const best = { rawPercent: null as { label: string; percent: number } | null, defensePercent: null as { label: string; percent: number } | null }
   for (const b of on.filter((x) => x.source === 'kinsect')) {
     for (const e of b.effects) {
@@ -215,8 +241,8 @@ interface Active {
   v: number
 }
 
-function activeEffects(weaponClass: string | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
-  const { on, ids } = buffsOn(weaponClass, skills, toggles, registry)
+function activeEffects(gear: Gear, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
+  const { on, ids } = buffsOn(gear, skills, toggles, registry)
   const out: Active[] = []
   for (const b of on) {
     const tier = tierOf(b, skills)
@@ -228,7 +254,7 @@ function activeEffects(weaponClass: string | null, skills: SkillTotals, toggles:
         continue
       }
       // A negative tier -n is the exact inverse of tier n.
-      const classValue = e.byClass && weaponClass !== null && Object.hasOwn(e.byClass, weaponClass) ? e.byClass[weaponClass] : undefined
+      const classValue = e.byClass && gear.weaponClass !== null && Object.hasOwn(e.byClass, gear.weaponClass) ? e.byClass[gear.weaponClass] : undefined
       const amount = classValue ?? (typeof e.value === 'number' ? e.value : tier === null ? undefined : e.value?.[Math.abs(tier)])
       if (amount === undefined) continue
       const inverse = tier !== null && tier < 0
@@ -264,12 +290,12 @@ const hasFlag = (active: Active[], type: EffectType) => active.some((e) => e.typ
 const baseAffinity = (w: Weapon): number =>
   w.affinityOptions ? (w.affinityOptions[0] + w.affinityOptions[1]) / 2 : (w.affinity ?? 0)
 
-export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: DamageInput, registry: Registry = BUFFS): DamageResult {
+export function calculateDamage({ weapon, skills, toggles, sharpnessColor, horn }: DamageInput, registry: Registry = BUFFS): DamageResult {
   const r0 = trueRaw(weapon)
   if (r0 === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
   if (hunterTypeOfClass(weapon.class) !== 'blade') return { ok: false, reason: 'Gunner damage is not modeled yet.', trueRaw: r0 }
 
-  const active = activeEffects(weapon.class, skills, toggles, registry)
+  const active = activeEffects(gearOf(weapon, horn), skills, toggles, registry)
 
   const bar = hasFlag(active, 'sharpnessPlus') ? 'plus' : 'base'
   const points = weapon.sharpness?.[bar]
@@ -330,8 +356,12 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
 export interface DefenseInput {
   /** Armor defense plus the weapon's defense bonus. */
   base: number
-  /** The equipped weapon's class, or null: songs and kinsect buffs need a weapon. */
+  /** The equipped weapon's class, or null: kinsect buffs need a weapon. */
   weaponClass: string | null
+  /** The equipped horn's note code (null for any other weapon); with `horn` it decides which songs exist. */
+  hornNotes?: string | null
+  /** The horn_melodies rows. Default: none, so no song is available. */
+  horn?: readonly HornSong[]
   skills: SkillTotals
   toggles: DamageToggles
 }
@@ -352,8 +382,8 @@ export interface DefenseResult {
 }
 
 /** pre = base * percent groups + flat groups; total = pre * song. Resistances are not touched. */
-export function calculateDefense({ base, weaponClass, skills, toggles }: DefenseInput, registry: Registry = BUFFS): DefenseResult {
-  const active = activeEffects(weaponClass, skills, toggles, registry)
+export function calculateDefense({ base, weaponClass, hornNotes = null, horn, skills, toggles }: DefenseInput, registry: Registry = BUFFS): DefenseResult {
+  const active = activeEffects(gearOf(weaponClass === null ? null : { class: weaponClass, hornNotes }, horn), skills, toggles, registry)
   const percentFactor = combine(active, 'defensePercent')
   const flatTotal = combine(active, 'defenseFlat')
   const songFactor = combine(active, 'songDefense')

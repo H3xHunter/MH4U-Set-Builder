@@ -91,12 +91,15 @@ function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
           entries={g.buffs}
           toggles={dmg.toggles}
           onToggle={dmg.setToggle}
-          note={g.source === 'song' ? "Songs are not yet limited to the horn's notes." : g.source === 'kinsect' ? kinsectText(dmg.kinsect) : undefined}
+          note={g.source === 'song' ? `Notes: ${dmg.weapon?.hornNotes}` : g.source === 'kinsect' ? kinsectText(dmg.kinsect) : undefined}
         />
       ))}
     </>
   )
 }
+
+/** A horn that can play none of the supported songs says so (once, in the Attack section), with its notes. */
+const noSongs = (dmg: DamageState) => dmg.weapon?.class === 'Hunting Horn' && !dmg.groups.some((g) => g.source === 'song')
 
 export function BuffsCard({ dmg }: { dmg: DamageState }) {
   return (
@@ -112,6 +115,11 @@ export function BuffsCard({ dmg }: { dmg: DamageState }) {
       <div className="space-y-2.5">
         <BuffSection title="Attack">
           {dmg.weapon ? <AreaBuffs dmg={dmg} area="attack" /> : <p className="text-sm text-muted-foreground">Equip a weapon to see attack buffs.</p>}
+          {noSongs(dmg) && (
+            <p className="text-xs text-muted-foreground">
+              {`No damage or defense songs for this horn${dmg.weapon?.hornNotes ? ` (notes: ${dmg.weapon.hornNotes})` : ''}`}
+            </p>
+          )}
         </BuffSection>
         <BuffSection title="Defense">
           <AreaBuffs dmg={dmg} area="defense" />

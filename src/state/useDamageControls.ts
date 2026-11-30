@@ -19,7 +19,7 @@ export type DamageState = DamageView & {
 /** The damage result of the build plus its session-only controls (toggles, sharpness color). Nothing is persisted. */
 export function useDamageControls(b: ReturnType<typeof useBuild>): DamageState {
   const [controls, setControls] = useState(INITIAL_CONTROLS)
-  const view = useMemo(() => computeDamage(b.derived, b.ctx.data.skills, controls), [b.derived, b.ctx.data.skills, controls])
+  const view = useMemo(() => computeDamage(b.derived, b.ctx.data.skills, controls, b.ctx.data.horn), [b.derived, b.ctx.data.skills, b.ctx.data.horn, controls])
   if (view.controls !== controls) setControls(view.controls)
   const weaponId = view.weapon?.id
   return {

@@ -14,7 +14,7 @@ import {
   type DamageControls,
 } from './damageControls'
 import { deriveBuild } from './derive'
-import { mkArmor, mkData, mkWeapon } from './fixtures'
+import { ALL_SONG_ROWS, ALL_SONGS_NOTES, mkArmor, mkData, mkWeapon } from './fixtures'
 
 const tree = (id: number, name: string, tiers: [number, string][]): SkillTree => ({
   id,
@@ -36,7 +36,7 @@ const weapons = [
   mkWeapon(100, 0, { attack: 1152, affinity: 30, sharpness: WHITE }), // Great Sword, true raw 240
   mkWeapon(101, 0, { attack: 1152, affinity: 0, sharpness: MANY }),
   mkWeapon(108, 0, { attack: 1152, affinity: 0, sharpness: MANY }),
-  mkWeapon(102, 0, { class: 'Hunting Horn', attack: 1248, affinity: 0, sharpness: WHITE }),
+  mkWeapon(102, 0, { class: 'Hunting Horn', hornNotes: ALL_SONGS_NOTES, attack: 1248, affinity: 0, sharpness: WHITE }),
   mkWeapon(103, 0, { class: 'Insect Glaive', attack: 744, affinity: 0, sharpness: WHITE }),
   mkWeapon(104, 0, { class: 'Bow', attack: 120 }),
   mkWeapon(105, 0, { attack: 1152, affinity: 0, sharpness: WHITE, element: { type: 'Poison', value: 470 } }),
@@ -59,7 +59,7 @@ const derive = (weaponId: number, armor?: keyof typeof ARMORS) => {
   return deriveBuild(s, ctx)
 }
 const view = (weaponId: number, armor?: keyof typeof ARMORS, controls: DamageControls = INITIAL_CONTROLS) =>
-  computeDamage(derive(weaponId, armor), trees, controls)
+  computeDamage(derive(weaponId, armor), trees, controls, ALL_SONG_ROWS)
 const efr = (v: ReturnType<typeof view>) => (v.result?.ok ? v.result.efrTrue : NaN)
 
 describe('controls', () => {
@@ -241,7 +241,7 @@ describe('what the cards list', () => {
   it('Hunting Horn: songs', () => {
     const v = view(102)
     expect(sources(v)).toEqual(['item', 'song'])
-    expect(v.groups[1].buffs.map((b) => b.label)).toEqual(['Attack and Defense Up (S)', 'Attack and Defense Up (L)', 'Affinity Up', 'Element Up'])
+    expect(v.groups[1].buffs.map((b) => b.label)).toEqual(['Attack Boost (S)', 'Attack Boost (L)', 'Defense Boost (S)', 'Defense Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost'])
     expect(view(100).groups.some((g) => g.source === 'song')).toBe(false)
   })
 

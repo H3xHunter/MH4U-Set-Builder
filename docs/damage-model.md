@@ -17,8 +17,7 @@ Every buff is one entry of `BUFFS` in `buffRegistry.ts`; `calculateDamage` only 
 and combines them by type. `calculateDamage(input, registry = BUFFS)` takes the registry as an argument so a test can
 inject a fake buff.
 
-A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availability (`skill: {tree, tiers}` and/or
-`classes`), an optional `toggle: {default, condition?}`, and `effects`. An effect: `type`, `group`, `value`, optional
+A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availability (`skill: {tree, tiers}`, `classes` and/or, for a horn song, `hornEffect`), an optional `toggle: {default, condition?}`, and `effects`. An effect: `type`, `group`, `value`, optional
 `element` (applies to one element type only), optional `needs` (other buff ids that must be active) and optional `byClass`
 (a value per weapon class; a class that is not listed uses `value`). An entry may also have a `short` name for the chips (none do yet).
 
@@ -87,7 +86,7 @@ no longer has it (Handicraft switched off).
   selector, and the Weakness Exploit note when the flag is set. Multipliers show their exact digits (x1.075). A result that
   is not available shows its reason and the true raw if it can be computed.
 - **Buffs card:** an "Attack" section with Skills (the ones the build provides, named by the tier reached), Items, Songs
-  (Hunting Horn; the note says songs are not yet limited to the horn's notes) and Kinsect (Insect Glaive; the active combination
+  (only the ones the equipped horn's notes can play, with a muted "Notes: PBR" line; a horn with none of the supported songs shows "No damage or defense songs for this horn") and Kinsect (Insect Glaive; the active combination
   as text, such as "Triple Up: +25% raw, +8% defense", "Red + White: +20% raw", "White + Orange: +6% defense" or "No combination active"). "Reset buffs" returns every toggle to its default. Below it, a "Defense" section with the buffs that have defense effects (Defense skill, Adrenaline, Fortify, Armorcharm and
   Armortalon, the horn songs, the kinsect buffs).
 - **Weapon picker:** a "True" column after Attack shows `attack / class multiplier` (an integer) for every class; on narrow screens the row's second line shows "True 240".
@@ -106,7 +105,7 @@ no longer has it (Handicraft switched off).
   10 points: +20) share one group; Powercharm +6 and Powertalon +9 (toggles, on by default); Challenger (tree 26: 10 points
   +10, 15 points +25) while "Raged monster" is on.
 - Kinsect (Insect Glaive only; Red, White, Orange toggles, default on): all three ("Triple Up") +25%; else Red + White +20%; else nothing.
-- Horn songs (Hunting Horn only, encore always assumed): "Attack and Defense Up" S +15% and L +20% (best wins; the ids stay `song:attack-s` and `song:attack-l`), Affinity Up +20 points, Element Up +20%.
+- Horn songs: see "Horn songs" below.
 
 - Low-health and death-count raw bonuses (percent groups, so they multiply with each other and with the kinsect group):
   Adrenaline +2 (tree 46, 15 points) +30% in group "low-health"; Fortify (tree 96) fainted once +10% / twice +20% and Pro Dirty
@@ -136,12 +135,41 @@ Source of every number: **the owner, MH4U in-game.** Resistances are not touched
     defense +30%. Both on: the stronger one in each group.
   - Pro Dirty Fencer (tree 139, 10 points): 1 death raw +10%, 2 deaths raw +21%, same group as Fortify's raw. No defense effect.
   - Armorcharm flat +12 and Armortalon flat +18 (separate groups, so they add to +30). Items, default on.
-  - Horn songs: "Attack and Defense Up" S +15% and L +20% as `songDefense`, best wins; same toggle as the attack effect.
+  - Horn songs: Defense Boost (S) +15% and (L) +20% as `songDefense`, best wins, and the defense part of Attack & Defense Boost (S); see "Horn songs".
   - Kinsect (Insect Glaive): White + Orange `defensePercent` +6%; Triple Up +8% (one best-wins group).
 - The Defense card shows the total with up to one decimal (an exact integer without ".0") and a breakdown of base, percent
   factor, flat sum and song factor. The in-game rounding of a fractional defense is unverified.
 - Armorcharm and Armortalon are on by default, so the default total is 30 above armor plus weapon bonus. An empty build still
   shows "-".
+
+## Horn songs
+
+**Source of every value: the owner. Encore is always assumed.** Which songs exist comes from the data: `horn.json` (the
+`horn_melodies` table, 143 rows) has rows `notes, song, effect1, effect2, duration, extension`. A horn can play every row
+whose `notes` equal its own `hornNotes` code (25 codes are in use).
+
+- **Availability rule:** a song buff has a `hornEffect` (an exact `effect1` name). It is available when the equipped weapon's
+  `hornNotes` match a row with that `effect1`. A weapon without notes (any non-horn) or a code with no matching row has no song.
+  `calculateDamage`, `calculateDefense` and `listToggles` take the horn rows as an argument (default none, so no song is
+  available) and all apply the same rule; a song that is toggled on but not available has no effect. The mapping from
+  effect name to buff id is `SONG_BUFF_BY_EFFECT` in `buffRegistry.ts`, derived from the entries.
+
+| horn.json `effect1` | Buff id | Effect | Group |
+|---|---|---|---|
+| Attack Boost (S) | `song:attack-s` | `songRaw` +15% (attack only) | `song:raw` |
+| Attack Boost (L) | `song:attack-l` | `songRaw` +20% (attack only) | `song:raw` |
+| Defense Boost (S) | `song:defense-s` | `songDefense` +15% (defense only) | `song:defense` |
+| Defense Boost (L) | `song:defense-l` | `songDefense` +20% (defense only) | `song:defense` |
+| Attack & Defense Boost (S) | `song:attack-defense-s` | `songRaw` +15% and `songDefense` +15% (one shared toggle) | `song:raw`, `song:defense` |
+| Elemental Attack Boost | `song:element` | `songElement` +20% (element instances only) | `song:element` |
+| Health Rec (S) & Affinity Boost | `song:affinity` | `affinityAdd` +20 points | `aff:song` |
+
+Inside a group the best wins (S and L do not stack; Attack & Defense (S) competes with the others in each group).
+- **Ignored effects** (not modeled): every other `effect1` (health, recovery, resistances, wind pressure, stamina, hearing,
+  Psychic, Sonic Waves and so on); Divine Protection (chance-based, so it is intentionally not modeled); and Status Attack
+  Boost, which is **pending a value** from the owner. Codes whose only songs are ignored (PCG, POC, WCG, WYG) get none.
+- The ids `song:attack-s`, `song:attack-l`, `song:element` and `song:affinity` are unchanged; the labels are the data's effect names.
+  The older "Attack and Defense Up" songs gave the defense effect to the attack songs; that was wrong and is removed.
 
 ## Affinity and crit
 
@@ -202,8 +230,7 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 
 ## Pending
 
-- **Not modeled on purpose:** Iron Skin, Palico and consumable items (demon drug and the like), songs limited by horn notes,
-  Felyne Heroics, Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
+- **Not modeled on purpose:** Iron Skin, Palico and consumable items (demon drug and the like), Felyne Heroics, Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
 - **Gunner damage**, including the gunner crit values above.
 - **Defense rounding:** the in-game rounding of a fractional defense is unverified; the card shows up to one decimal.
 
@@ -213,7 +240,7 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 2. The element percent group and the (Ele) Atk multiplier multiply together.
 3. A negative tier inside a group applies on top of the best positive one. For a mult group a negative tier divides, so
    Amplify +10% with Elemental -10% cancels exactly.
-4. Songs are not restricted by horn notes: every toggled song applies to any Hunting Horn.
+4. Encore is always assumed for songs; durations and extensions in the data are not used.
 5. Element damage is floored at 0 (a negative (Ele) Atk tier on a very low element value could otherwise go negative).
 6. The default sharpness color is the highest one; the real gauge position is a user choice.
 7. Gunners get no result, elements included.

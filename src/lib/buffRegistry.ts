@@ -113,12 +113,13 @@ export interface Buff {
   skill?: { tree: number; tiers: readonly number[] }
   /** Weapon classes the buff exists for. Absent: every class. */
   classes?: readonly string[]
+  /** A horn song: exists only while the equipped horn's notes have a horn.json row with this effect1 name. */
+  hornEffect?: string
   /** Absent: always on whenever available. */
   toggle?: { default: boolean; condition?: string }
   effects: readonly Effect[]
 }
 
-const HORN = ['Hunting Horn'] as const
 const GLAIVE = ['Insect Glaive'] as const
 
 const eleAtk = (id: string, tree: number, element: string): Buff => ({
@@ -418,12 +419,46 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'defenseFlat', group: 'defense-flat:armortalon', value: 18 }],
   },
 
-  // Hunting Horn songs (encore always assumed; not restricted by horn notes)
+  // Hunting Horn songs. SOURCE: the owner. Encore is always assumed. A song exists only when the equipped horn's notes
+  // have a horn.json row with its effect name (`hornEffect`); the other effects of the table (health, resistances, wind
+  // pressure, Divine Protection (chance-based), Status Attack Boost (no value yet)) are ignored.
   {
     id: 'song:attack-s',
-    label: 'Attack and Defense Up (S)',
+    label: 'Attack Boost (S)',
     source: 'song',
-    classes: HORN,
+    hornEffect: 'Attack Boost (S)',
+    toggle: { default: true },
+    effects: [{ type: 'songRaw', group: 'song:raw', value: 15 }],
+  },
+  {
+    id: 'song:attack-l',
+    label: 'Attack Boost (L)',
+    source: 'song',
+    hornEffect: 'Attack Boost (L)',
+    toggle: { default: true },
+    effects: [{ type: 'songRaw', group: 'song:raw', value: 20 }],
+  },
+  {
+    id: 'song:defense-s',
+    label: 'Defense Boost (S)',
+    source: 'song',
+    hornEffect: 'Defense Boost (S)',
+    toggle: { default: true },
+    effects: [{ type: 'songDefense', group: 'song:defense', value: 15 }],
+  },
+  {
+    id: 'song:defense-l',
+    label: 'Defense Boost (L)',
+    source: 'song',
+    hornEffect: 'Defense Boost (L)',
+    toggle: { default: true },
+    effects: [{ type: 'songDefense', group: 'song:defense', value: 20 }],
+  },
+  {
+    id: 'song:attack-defense-s',
+    label: 'Attack & Defense Boost (S)',
+    source: 'song',
+    hornEffect: 'Attack & Defense Boost (S)',
     toggle: { default: true },
     effects: [
       { type: 'songRaw', group: 'song:raw', value: 15 },
@@ -431,29 +466,18 @@ export const BUFFS: readonly Buff[] = [
     ],
   },
   {
-    id: 'song:attack-l',
-    label: 'Attack and Defense Up (L)',
-    source: 'song',
-    classes: HORN,
-    toggle: { default: true },
-    effects: [
-      { type: 'songRaw', group: 'song:raw', value: 20 },
-      { type: 'songDefense', group: 'song:defense', value: 20 },
-    ],
-  },
-  {
     id: 'song:affinity',
-    label: 'Affinity Up',
+    label: 'Health Rec (S) & Affinity Boost',
     source: 'song',
-    classes: HORN,
+    hornEffect: 'Health Rec (S) & Affinity Boost',
     toggle: { default: true },
     effects: [{ type: 'affinityAdd', group: 'aff:song', value: 20 }],
   },
   {
     id: 'song:element',
-    label: 'Element Up',
+    label: 'Elemental Attack Boost',
     source: 'song',
-    classes: HORN,
+    hornEffect: 'Elemental Attack Boost',
     toggle: { default: true },
     effects: [{ type: 'songElement', group: 'song:element', value: 20 }],
   },
@@ -497,3 +521,8 @@ export function buffAreas(b: Buff, registry: readonly Buff[] = BUFFS): BuffArea[
   const areas = new Set(effects.map((e) => EFFECT_AREA[e.type]))
   return (['attack', 'defense'] as const).filter((a) => areas.has(a))
 }
+
+/** Horn song effect name (horn.json effect1) -> buff id: the one mapping table, derived from the entries' `hornEffect`. */
+export const SONG_BUFF_BY_EFFECT: Readonly<Record<string, string>> = Object.fromEntries(
+  BUFFS.flatMap((b) => (b.hornEffect ? [[b.hornEffect, b.id]] : [])),
+)

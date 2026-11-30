@@ -1,5 +1,5 @@
 // Test-only builders for small GameData fixtures. Not imported by app code.
-import type { Armor, ArmorSlot, Decoration, GameData, SkillTree, Weapon } from '@/data/types'
+import type { Armor, ArmorSlot, Decoration, GameData, HornSong, SkillTree, Weapon } from '@/data/types'
 
 export const mkArmor = (id: number, slot: ArmorSlot, slots: number, over: Partial<Armor> = {}): Armor => ({
   id,
@@ -77,3 +77,15 @@ export const mkData = (parts: Partial<GameData> = {}): GameData => ({
   items: [],
   ...parts,
 })
+
+/** Note code of the synthetic horn whose rows play every supported song (tests of the arithmetic, not of availability). */
+export const ALL_SONGS_NOTES = 'TST'
+export const ALL_SONG_ROWS: HornSong[] = [
+  'Attack Boost (S)',
+  'Attack Boost (L)',
+  'Defense Boost (S)',
+  'Defense Boost (L)',
+  'Attack & Defense Boost (S)',
+  'Elemental Attack Boost',
+  'Health Rec (S) & Affinity Boost',
+].map((effect1) => ({ notes: ALL_SONGS_NOTES, song: 'WW', effect1, effect2: 'N/A', duration: '', extension: '' }))

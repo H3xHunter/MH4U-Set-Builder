@@ -17,7 +17,7 @@ No download, no account, no install. Everything runs in your browser.
 - Defense, damage reduction and elemental resistances, with a normal/max armor level toggle
 - Materials for your armor and weapon, and where each material comes from
 - Torso Up handled correctly
-- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs and kinsect combinations, and a true raw column in the weapon picker
+- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs (the ones the equipped horn's notes can play) and kinsect combinations, and a true raw column in the weapon picker
 - Defense buffs (Defense skill, Adrenaline, Fortify, Armorcharm and Armortalon, horn songs, kinsect) that change the defense total and damage reduction
 - Planned: gunner damage, consumables, and saving your buff choices
 

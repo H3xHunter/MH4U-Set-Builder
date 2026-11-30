@@ -1,4 +1,4 @@
-import type { SkillTree } from '@/data/types'
+import type { HornSong, SkillTree } from '@/data/types'
 import { BUFFS } from '@/lib/buffRegistry'
 import { activeKinsect, defaultToggles, listToggles, type Registry } from '@/lib/damage'
 import { deriveDamage, deriveDefense, skillTotals } from './damage'
@@ -48,11 +48,11 @@ export const sharpnessFor = (c: DamageControls, weaponId: number | null): number
  * weapon), and when the active bar no longer has it (Handicraft switched off, say), so the top color is used for good.
  * Toggle overrides are kept.
  */
-export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], controls: DamageControls) {
+export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], controls: DamageControls, horn: readonly HornSong[] = []) {
   const weapon = d.weapon
   const toggles = resolveToggles(controls)
   const color = sharpnessFor(controls, weapon?.id ?? null)
-  const result = deriveDamage(d, toggles, color)
+  const result = deriveDamage(d, toggles, color, horn)
   const totals = skillTotals(d.skills)
   const chosen = controls.sharpness
   const stale =
@@ -60,8 +60,8 @@ export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], cont
   return {
     weapon,
     result,
-    defense: deriveDefense(d, toggles),
-    groups: listToggles(weapon, totals, undefined, trees),
+    defense: deriveDefense(d, toggles, horn),
+    groups: listToggles(weapon, totals, undefined, trees, horn),
     toggles,
     kinsect: activeKinsect(weapon, totals, toggles),
     sharpnessColor: color,

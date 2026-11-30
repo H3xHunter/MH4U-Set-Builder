@@ -196,12 +196,13 @@ describe('listToggles', () => {
     expect(withChallenger[1].buffs.map((b) => b.default)).toEqual([true, true, true, true])
   })
 
-  it('Hunting Horn: items and the four songs', () => {
+  it('Hunting Horn: items and the songs its notes can play (Rinforzato 5984, PBR: attack L and defense L)', () => {
     const h = real(5984)
-    expect(listToggles(h, {}).map((g) => [g.source, ids(g)])).toEqual([
+    expect(listToggles(h, {}, BUFFS, [], data.horn).map((g) => [g.source, ids(g)])).toEqual([
       ['item', ITEMS],
-      ['song', ['song:attack-s', 'song:attack-l', 'song:affinity', 'song:element']],
+      ['song', ['song:attack-l', 'song:defense-l']],
     ])
+    expect(listToggles(h, {}).map((g) => g.source)).toEqual(['item']) // no horn rows: no song
   })
 
   it('Insect Glaive: items and the three kinsect toggles, not the hidden combinations', () => {
@@ -219,7 +220,7 @@ describe('listToggles', () => {
   })
 
   it('every entry says which sections it shows in', () => {
-    const all = listToggles(real(5984), { 32: 20, 46: 15, 96: 10, 139: 10, 31: 20 }).flatMap((g) => g.buffs)
+    const all = listToggles(real(6082), { 32: 20, 46: 15, 96: 10, 139: 10, 31: 20 }, BUFFS, [], data.horn).flatMap((g) => g.buffs) // POB
     const areas = Object.fromEntries(all.map((b) => [b.id, b.areas]))
     expect(areas['skill:defense']).toEqual(['defense'])
     expect(areas['skill:attack']).toEqual(['attack'])
@@ -228,8 +229,11 @@ describe('listToggles', () => {
     expect(areas['skill:dirty-fencer-2']).toEqual(['attack'])
     expect(areas['item:powercharm']).toEqual(['attack'])
     expect(areas['item:armorcharm']).toEqual(['defense'])
-    expect(areas['song:attack-s']).toEqual(['attack', 'defense'])
-    expect(areas['song:affinity']).toEqual(['attack'])
+    expect(areas['song:attack-defense-s']).toEqual(['attack', 'defense'])
+    expect(areas['song:defense-l']).toEqual(['defense'])
+    expect(areas['song:attack-l']).toBeUndefined() // POB cannot play it
+    expect(buffAreas(BUFFS.find((b) => b.id === 'song:attack-l') as Buff)).toEqual(['attack'])
+    expect(buffAreas(BUFFS.find((b) => b.id === 'song:affinity') as Buff)).toEqual(['attack'])
   })
 })
 

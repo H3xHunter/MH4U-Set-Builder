@@ -4,7 +4,8 @@ import type { SkillTree, Weapon } from '@/data/types'
 import { applyAction, emptyBuild, type BuildContext } from '@/state/build'
 import { chooseSharpness, computeDamage, INITIAL_CONTROLS, setToggle, type DamageControls } from '@/state/damageControls'
 import { deriveBuild } from '@/state/derive'
-import { mkArmor, mkData, mkWeapon } from '@/state/fixtures'
+import { ALL_SONG_ROWS, ALL_SONGS_NOTES, mkArmor, mkData, mkWeapon } from '@/state/fixtures'
+import { loadRealData } from '@/data/real-data-fixture'
 import type { DamageState } from '@/state/useDamageControls'
 import type { ToggleEntry } from '@/lib/damage'
 import { BuffChip, BuffGroup, BuffsCard, OPEN_MAX_ENTRIES } from './BuffsCard'
@@ -24,7 +25,7 @@ const WHITE = { base: [0, 0, 0, 0, 0, 1, 0], plus: [0, 0, 0, 0, 0, 1, 0] } as We
 const MANY = { base: [1, 1, 1, 1, 1, 1, 0], plus: [1, 1, 1, 1, 1, 1, 1] } as Weapon['sharpness']
 const weapons = [
   mkWeapon(1, 0, { attack: 1152, affinity: 30, sharpness: WHITE }), // Great Sword
-  mkWeapon(2, 0, { class: 'Hunting Horn', attack: 1248, affinity: 0, sharpness: WHITE }),
+  mkWeapon(2, 0, { class: 'Hunting Horn', hornNotes: ALL_SONGS_NOTES, attack: 1248, affinity: 0, sharpness: WHITE }),
   mkWeapon(3, 0, { class: 'Insect Glaive', attack: 744, affinity: 0, sharpness: WHITE }),
   mkWeapon(4, 0, { class: 'Bow', attack: 120 }),
   mkWeapon(5, 0, { attack: 1152, affinity: 0, sharpness: WHITE, element: { type: 'Poison', value: 470 } }),
@@ -33,7 +34,10 @@ const weapons = [
   mkWeapon(8, 0, { attack: 1296, affinity: 0, sharpness: MANY, element: { type: 'Fire', value: 620 } }),
   mkWeapon(9, 0, { class: 'Hunting Horn', attack: 1248, affinity: 0, sharpness: null }),
   mkWeapon(10, 0, { attack: 1152, affinity: 30, sharpness: WHITE, element: { type: 'Fire', value: 620 } }),
+  mkWeapon(11, 0, { class: 'Hunting Horn', hornNotes: 'PCG', attack: 1248, affinity: 0, sharpness: WHITE }), // no supported song
+  mkWeapon(12, 0, { class: 'Hunting Horn', hornNotes: 'PBR', attack: 1248, affinity: 0, sharpness: WHITE }), // attack L, defense L
 ]
+const REAL_HORN = loadRealData().horn
 const armors = [
   mkArmor(1, 'head', 0, { skills: { '31': 20 } }),
   mkArmor(2, 'head', 0, { skills: { '29': 10 } }),
@@ -43,15 +47,15 @@ const armors = [
 const ctx: BuildContext = { data: mkData({ skills: trees, armor: armors, weapons }), charms: [] }
 
 const noop = () => {}
-function state(weaponId: number | null, armorId: number | null = null, controls: DamageControls = INITIAL_CONTROLS): DamageState {
+function state(weaponId: number | null, armorId: number | null = null, controls: DamageControls = INITIAL_CONTROLS, horn = ALL_SONG_ROWS): DamageState {
   let s = emptyBuild()
   if (weaponId !== null) s = applyAction(s, { type: 'setWeapon', weapon: { kind: 'data', weaponId } }, ctx)
   if (armorId !== null) s = applyAction(s, { type: 'setArmor', slot: 'head', armorId }, ctx)
-  return { ...computeDamage(deriveBuild(s, ctx), trees, controls), setToggle: noop, reset: noop, chooseColor: noop }
+  return { ...computeDamage(deriveBuild(s, ctx), trees, controls, horn), setToggle: noop, reset: noop, chooseColor: noop }
 }
 /** Rendered text: markup and React's text-node separators removed. */
 const text = (node: React.ReactElement) =>
-  renderToStaticMarkup(node).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  renderToStaticMarkup(node).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 const html = (node: React.ReactElement) => renderToStaticMarkup(node)
 const card = (d: DamageState) => text(<DamageCard dmg={d} />)
 
@@ -147,7 +151,7 @@ describe('DamageCard', () => {
 
 describe('BuffsCard', () => {
   const buffs = (d: DamageState) => text(<BuffsCard dmg={d} />)
-  const pressed = (d: DamageState) => [...html(<BuffsCard dmg={d} />).matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[2].replace(/<[^>]+>/g, ''), m[1]])
+  const pressed = (d: DamageState) => [...html(<BuffsCard dmg={d} />).matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), m[1]])
 
   it('Great Sword: an Attack and a Defense section, each with its own buffs; no songs or kinsect', () => {
     const d = state(1, 1)
@@ -169,14 +173,32 @@ describe('BuffsCard', () => {
     expect(pressed(state(1, 3))).toContainEqual(['Challenger +2· raged monster', 'true'])
   })
 
-  it('Hunting Horn: songs in both sections, with the note about notes', () => {
+  it('Hunting Horn: songs in both sections, with the horn notes; attack-only and defense-only songs go to their own section', () => {
     const t = buffs(state(2))
-    expect(t).toContain('Songs')
-    expect(t).toContain('Songs are not yet limited to the horn')
+    expect(t).toContain('Songs (5/5) Attack Boost (S) Attack Boost (L) Attack & Defense Boost (S) Health Rec (S) & Affinity Boost Elemental Attack Boost Notes: TST')
+    expect(t).toContain('Songs (3/3) Defense Boost (S) Defense Boost (L) Attack & Defense Boost (S) Notes: TST')
+    expect(t).not.toContain('not yet limited')
     expect(pressed(state(2)).map((p) => p[0])).toEqual([
-      'Powercharm', 'Powertalon', 'Attack and Defense Up (S)', 'Attack and Defense Up (L)', 'Affinity Up', 'Element Up',
-      'Armorcharm', 'Armortalon', 'Attack and Defense Up (S)', 'Attack and Defense Up (L)',
+      'Powercharm', 'Powertalon', 'Attack Boost (S)', 'Attack Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost',
+      'Armorcharm', 'Armortalon', 'Defense Boost (S)', 'Defense Boost (L)', 'Attack & Defense Boost (S)',
     ])
+  })
+
+  it('a PBR horn (real data) lists only Attack Boost (L) and Defense Boost (L), with its notes', () => {
+    const d = state(12, null, INITIAL_CONTROLS, REAL_HORN)
+    expect(pressed(d).map((p) => p[0])).toEqual(['Powercharm', 'Powertalon', 'Attack Boost (L)', 'Armorcharm', 'Armortalon', 'Defense Boost (L)'])
+    const t = buffs(d)
+    expect(t).toContain('Notes: PBR')
+    expect(t).not.toContain('No damage or defense songs')
+  })
+
+  it('a horn whose notes have no supported song says so, and shows no song chips', () => {
+    const d = state(11, null, INITIAL_CONTROLS, [{ notes: 'PCG', song: 'PP', effect1: 'Health Recovery (S)', effect2: 'N/A', duration: '', extension: '' }])
+    const t = buffs(d)
+    expect(t).toContain('No damage or defense songs for this horn (notes: PCG)')
+    expect(t).not.toContain('Songs (')
+    expect(pressed(d).map((p) => p[0])).toEqual(['Powercharm', 'Powertalon', 'Armorcharm', 'Armortalon'])
+    expect(buffs(state(1, 1))).not.toContain('No damage or defense songs') // not a horn
   })
 
   it('Insect Glaive: kinsect toggles and the combination text, for all four states', () => {
@@ -203,12 +225,12 @@ describe('BuffsCard', () => {
   })
 
   it('summaries count the buffs that are on, per group and per section; all off reads 0/total', () => {
-    expect(buffs(state(2))).toContain('Songs (4/4)')
-    const allOff = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon', 'song:attack-s', 'song:attack-l', 'song:affinity', 'song:element']
+    expect(buffs(state(2))).toContain('Songs (5/5)')
+    const allOff = ['item:powercharm', 'item:powertalon', 'item:armorcharm', 'item:armortalon', 'song:attack-s', 'song:attack-l', 'song:defense-s', 'song:defense-l', 'song:attack-defense-s', 'song:affinity', 'song:element']
       .reduce((c, id) => setToggle(c, id, false), INITIAL_CONTROLS)
     const t = buffs(state(2, null, allOff))
     expect(t).toContain('Items (0/2) Powercharm Powertalon')
-    expect(t).toContain('Songs (0/4)')
+    expect(t).toContain('Songs (0/5)')
     expect(t).toContain('Items (0/2) Armorcharm Armortalon')
     expect(pressed(state(2, null, allOff)).every((p) => p[1] === 'false')).toBe(true)
   })
