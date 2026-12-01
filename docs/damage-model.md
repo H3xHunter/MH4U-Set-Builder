@@ -112,7 +112,7 @@ no longer has it (Handicraft switched off).
     weapon, where damage is not modeled.
   - "Reset buffs" puts every toggle back to its registry default and keeps the chosen sharpness color. Added consumables stay
     as chips, but their default is off, so they turn off; use the chip's remove button to take one away.
-- **Weapon picker:** every row has the name on its first line (indented by tree depth) and its stats on a second line at every screen width: "Atk", "True" (`attack / class multiplier`, an integer, for every class, such as "True 240"), "Aff", the element or status, and the slots. There is no column header row.
+- **Weapon picker:** every row has the name on its first line (indented by tree depth) and its stats on a second line at every screen width: "Atk", "True" (`attack / class multiplier`, an integer, for every class, such as "True 240"), "Aff", the element or status, and the slots. There is no column header row. The tree indent per level is the CSS token `--tree-indent` in `index.css`: 16px below 48rem (the dialog is full width there), 20px from 48rem (the dialog has reached its 48rem maximum) and 24px from 64rem. Depth is applied as a class built on the token (`pl-[calc(var(--tree-indent)*N)]`, no style attribute) to one block that holds both lines, so the stats line starts under the name text (the chevron slot is the only inner offset) and wraps onto further lines with the same indent when its items do not fit.
 - **Mobile summary:** EFR and EFE (the shown value of each instance, "Status " before a status value, " / " between two,
   an en dash when unavailable) next to the defense total.
 

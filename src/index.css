@@ -79,6 +79,8 @@
   --sharp-blue: #4d8dff;
   --sharp-white: #f1f5f9;
   --sharp-purple: #a06cd5;
+  /* Weapon picker tree: indent per level. Steps up where the dialog has reached its max width (md) and on large screens (lg). */
+  --tree-indent: 16px;
   /* Horn notes (circles with the letter inside); --note-ink on each gives at least 4.5:1 (see docs/damage-model.md). */
   --note-w: #f1f5f9;
   --note-p: #a06cd5;
@@ -420,4 +422,15 @@ html:has(dialog[open]) {
 }
 .song-card::backdrop {
   background: hsl(0 0% 0% / 0.6);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --tree-indent: 20px;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --tree-indent: 24px;
+  }
 }

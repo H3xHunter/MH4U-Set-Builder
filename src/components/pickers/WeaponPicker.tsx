@@ -29,6 +29,29 @@ import { keyHint, selectClass } from './pickerStyles'
 
 const DOUBLE_TITLE = 'Two possible values. Damage uses their average.'
 const NO_FOLDS: ReadonlySet<number> = new Set()
+/**
+ * Tree indent: one class per depth, each a multiple of the --tree-indent token (index.css), so no style attribute is needed.
+ * Written out in full so Tailwind finds the classes; a deeper tree than the list uses the last one.
+ */
+const DEPTH_INDENT = [
+  'pl-0',
+  'pl-[calc(var(--tree-indent)*1)]',
+  'pl-[calc(var(--tree-indent)*2)]',
+  'pl-[calc(var(--tree-indent)*3)]',
+  'pl-[calc(var(--tree-indent)*4)]',
+  'pl-[calc(var(--tree-indent)*5)]',
+  'pl-[calc(var(--tree-indent)*6)]',
+  'pl-[calc(var(--tree-indent)*7)]',
+  'pl-[calc(var(--tree-indent)*8)]',
+  'pl-[calc(var(--tree-indent)*9)]',
+  'pl-[calc(var(--tree-indent)*10)]',
+  'pl-[calc(var(--tree-indent)*11)]',
+  'pl-[calc(var(--tree-indent)*12)]',
+  'pl-[calc(var(--tree-indent)*13)]',
+  'pl-[calc(var(--tree-indent)*14)]',
+  'pl-[calc(var(--tree-indent)*15)]',
+]
+export const depthIndent = (depth: number): string => DEPTH_INDENT[Math.max(0, Math.min(depth, DEPTH_INDENT.length - 1))]
 const knownClass = (c: string): c is WeaponClass => (WEAPON_CLASSES as readonly string[]).includes(c)
 const hunterName = (h: PlayStyle) => (h === 'blade' ? 'Blademaster' : 'Gunner')
 
@@ -147,8 +170,8 @@ export function WeaponRow({
       className={cn('cursor-pointer border-b px-4 py-2', active ? 'bg-row-hover' : 'hover:bg-row-hover/60', (row.context || muted) && 'opacity-50')}
       onClick={() => onPick(w)}
     >
-      <div>
-        <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: row.depth * 16 }}>
+      <div className={depthIndent(row.depth)}>
+        <div className="flex min-w-0 items-center gap-2">
           {row.hasChildren && foldable ? (
             <button
               type="button"
@@ -171,7 +194,8 @@ export function WeaponRow({
           <RarityBadge rarity={w.rarity} />
           {w.final && <span className="rounded border border-primary/50 px-1 text-[10px] leading-4 text-primary">FINAL</span>}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-7 text-xs">
+        {/* pl-7 = the chevron slot (size-5) plus the gap (gap-2): the stats start under the name text and wrap with the same indent. */}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 pl-7 text-xs">
           <span>
             <span className="text-muted-foreground">Atk </span>
             <span className="font-mono">{w.attack}</span>
