@@ -9,6 +9,7 @@ import { summarizeIssues } from '@/lib/charms'
 import { hunterTypeOfClass } from '@/lib/weaponClass'
 import { capacityOf, decosOf, findArmor, findDeco, resolveWeapon, type Target } from '@/state/build'
 import { useBuild } from '@/state/useBuild'
+import { useAutosave } from '@/state/useAutosave'
 import { useDamageControls } from '@/state/useDamageControls'
 import { MaterialsPanel } from '@/components/materials/MaterialsPanel'
 import { EquipmentPanel } from './EquipmentPanel'
@@ -37,6 +38,7 @@ export function Builder({
 }) {
   const b = useBuild(data)
   const dmg = useDamageControls(b)
+  useAutosave(b.store, b.build, dmg.controls)
   const [armorPick, setArmorPick] = useState<{ slot: ArmorSlot; open: boolean } | null>(null)
   const [decoPick, setDecoPick] = useState<{ key: CardKey; target: DecoTarget; open: boolean } | null>(null)
   // `session` is the React key: every open mounts a fresh picker that starts from the current weapon.

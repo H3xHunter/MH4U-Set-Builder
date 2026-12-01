@@ -20,9 +20,9 @@ export type DamageState = DamageView & {
   removeItem: (id: string) => void
 }
 
-/** The damage result of the build plus its session-only controls (toggles, sharpness color). Nothing is persisted. */
+/** The damage result of the build plus its controls. The toggle overrides and added items start from the saved build (see useAutosave); the sharpness color does not. */
 export function useDamageControls(b: ReturnType<typeof useBuild>): DamageState {
-  const [controls, setControls] = useState(INITIAL_CONTROLS)
+  const [controls, setControls] = useState(() => b.restoredControls ?? INITIAL_CONTROLS)
   const view = useMemo(() => computeDamage(b.derived, b.ctx.data.skills, controls, b.ctx.data.horn), [b.derived, b.ctx.data.skills, b.ctx.data.horn, controls])
   if (view.controls !== controls) setControls(view.controls)
   const weaponId = view.weapon?.id

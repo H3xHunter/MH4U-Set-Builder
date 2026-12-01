@@ -27,6 +27,7 @@ This is a theorycrafting tool. It does not search for or optimize sets. Find a s
 
 - No accounts, no analytics, no cookies, no server.
 - Your saved charms are stored only in your own browser (localStorage). Clearing your browser data removes them.
+- The current build (equipment and buff choices) is saved in your browser only, and nothing is sent anywhere. See `docs/persistence.md`.
 - Builds are not uploaded anywhere. To share a build, take a screenshot.
 
 ## Unofficial fan project
