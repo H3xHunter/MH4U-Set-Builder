@@ -163,8 +163,8 @@ export function parseBuild(text: string, ctx: BuildContext, registry: Registry =
     for (const k of keys) {
       const v = (t as Record<string, unknown>)[k]
       if (FORBIDDEN.has(k) || !Object.hasOwn(defaults, k) || typeof v !== 'boolean' || parsed[k] !== v) return fail('toggles must be known buff ids with true or false')
-      if (v === defaults[k]) return fail('a toggle that equals its default is not stored')
-      overrides[k] = v
+      // An override equal to the current default is redundant (a default may have changed since saving): drop it, keep the rest.
+      if (v !== defaults[k]) overrides[k] = v
     }
     const consumables = new Set(consumablesOf(registry).map((b) => b.id))
     if (keys.some((k) => consumables.has(k) && !added.includes(k))) return fail('a consumable toggle needs its added item')

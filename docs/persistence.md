@@ -54,9 +54,14 @@ be checked). The text is treated as untrusted. It is accepted only when all of t
 - no key named `__proto__`, `constructor` or `prototype` in any object;
 - every id is an integer that exists in the data; each armor piece is in its own slot; each container holds its decorations
   (the sum of the sizes is at most its slots; at most 3 ids per container); the charm id is one of the saved charms;
-- every toggle key is a known buff id with a true or false value that differs from the default; at most one entry per buff;
+- every toggle key is a known buff id with a true or false value, at most one entry per buff;
 - every added id is a known consumable id, with no duplicates; a toggle override for a consumable needs that consumable in the
   added list (the two load together).
+
+A toggle override that equals the buff's current default is not a failure: it is dropped on load and everything else is kept
+(a default may have changed since the build was saved). Saving still writes only the values that differ from the default.
+The rule about consumables comes first: an override for a consumable that is not in the added list fails even when it equals the
+default.
 
 If anything fails, all of it is discarded and the app starts with an empty build, without a notice. The raw text is first copied to
 the backup key (replacing the previous backup; skipped when the text is larger than the cap) and the main key is removed.

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BUFFS } from '@/lib/buffRegistry'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { SavedCharm } from '@/data/types'
 import { emptyBuild, type BuildContext, type BuildState } from './build'
@@ -186,7 +187,6 @@ describe('serialize and parseBuild', () => {
   it('rejects bad toggles and added items', () => {
     failing(mutated((j) => (j.toggles['no-such-buff'] = true)))
     failing(mutated((j) => (j.toggles['item:powercharm'] = 'false')))
-    failing(mutated((j) => (j.toggles['item:powercharm'] = true))) // equals its default
     failing(mutated((j) => (j.added = ['no-such-item'])))
     failing(mutated((j) => (j.added = ['item:demondrug', 'item:demondrug'])))
     failing(mutated((j) => (j.added = ['skill:attack'])))
@@ -209,6 +209,36 @@ describe('serialize and parseBuild', () => {
     failing(text.replace('"armor":{', '"armor":{"__proto__":null,'))
     expect(({} as Record<string, unknown>).polluted).toBeUndefined()
     expect(Object.keys(Object.prototype)).toEqual([])
+  })
+})
+
+describe('redundant overrides are dropped on load', () => {
+  const loaded = (text: string, registry = BUFFS) => {
+    const r = parseBuild(text, ctx, registry)
+    if (!r.ok) throw new Error(r.reason)
+    return r.state.controls.overrides
+  }
+
+  it('drops an override equal to the default and keeps one that differs', () => {
+    // item:powercharm defaults on (true), skill:punishing-draw defaults off.
+    const text = mutated((j) => {
+      j.toggles['item:powercharm'] = true
+      j.toggles['skill:punishing-draw'] = true
+    })
+    expect(loaded(text)).toEqual({ 'skill:punishing-draw': true, 'item:demondrug': true, 'item:might-pill': true })
+  })
+
+  it('a default changed after saving does not discard the build; the now-redundant override is dropped', () => {
+    const text = serialize(state, VERSION) // saved with item:powercharm: false
+    const flipped = BUFFS.map((b) => (b.id === 'item:powercharm' ? { ...b, toggle: { default: false } } : b))
+    const r = parseBuild(text, ctx, flipped)
+    expect(r.ok && r.state.build).toEqual(build)
+    expect(loaded(text, flipped)).toEqual({ 'skill:punishing-draw': true, 'item:demondrug': true, 'item:might-pill': true })
+  })
+
+  it('a redundant override on a consumable that is not added still fails', () => {
+    // Consumables default off, so false is redundant, but its item is not in the added list.
+    expect(failing(mutated((j) => ((j.toggles['item:armorskin'] = false)))).toString()).toMatch(/needs its added item/)
   })
 })
 
