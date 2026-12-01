@@ -172,7 +172,7 @@ export function listToggles(
   return BUFF_SOURCES.map((source) => ({
     source,
     buffs: registry
-      .filter((b) => b.source === source && b.toggle && isAvailable(b, gear, skills))
+      .filter((b) => b.source === source && b.toggle && !b.consumable && isAvailable(b, gear, skills))
       .map((b) => ({
         id: b.id,
         label: tierName(b) ?? b.label,
@@ -238,6 +238,8 @@ interface Active {
   group: string
   element?: string
   source: BuffSource
+  /** The id of the buff the effect belongs to. */
+  buff: string
   v: number
 }
 
@@ -250,7 +252,7 @@ function activeEffects(gear: Gear, skills: SkillTotals, toggles: DamageToggles, 
       if (!needsMet(e, ids)) continue
       const mode = EFFECT_TYPES[e.type]
       if (mode === 'flag') {
-        out.push({ type: e.type, group: e.group, source: b.source, v: 1 })
+        out.push({ type: e.type, group: e.group, source: b.source, buff: b.id, v: 1 })
         continue
       }
       // A negative tier -n is the exact inverse of tier n.
@@ -259,7 +261,7 @@ function activeEffects(gear: Gear, skills: SkillTotals, toggles: DamageToggles, 
       if (amount === undefined) continue
       const inverse = tier !== null && tier < 0
       const v = mode === 'add' ? (inverse ? -amount : amount) : inverse ? 1 / (1 + amount / 100) : 1 + amount / 100
-      out.push({ type: e.type, group: e.group, element: e.element, source: b.source, v })
+      out.push({ type: e.type, group: e.group, element: e.element, source: b.source, buff: b.id, v })
     }
   }
   return out
@@ -282,6 +284,31 @@ function combine(active: Active[], type: EffectType, element?: string): number {
     else total *= Math.max(1, ...v) * Math.min(1, ...v)
   }
   return total
+}
+
+/**
+ * MIXED groups: when the effects of one group name come from different effect types among `types` (a flat and a percent, like
+ * Adamant Seed and Adamant Pill), only one buff can apply. Each candidate buff is evaluated alone with `finalOf` (the final
+ * defense or raw) and the larger result wins; a tie goes to the first (registry order). A group of one type is left to
+ * `combine` (best wins), and so are effects of other types.
+ */
+function resolveMixedGroups(active: Active[], types: readonly EffectType[], finalOf: (list: Active[]) => number): Active[] {
+  const inScope = (e: Active) => types.includes(e.type)
+  const groups = new Map<string, Active[]>()
+  for (const e of active.filter(inScope)) groups.set(e.group, [...(groups.get(e.group) ?? []), e])
+  let out = active
+  for (const [group, members] of groups) {
+    if (new Set(members.map((m) => m.type)).size < 2) continue
+    const without = (list: Active[], keep: string) => list.filter((e) => !(inScope(e) && e.group === group && e.buff !== keep))
+    let best = members[0].buff
+    let bestValue = -Infinity
+    for (const buff of new Set(members.map((m) => m.buff))) {
+      const value = finalOf(without(out, buff))
+      if (value > bestValue) [best, bestValue] = [buff, value]
+    }
+    out = without(out, best)
+  }
+  return out
 }
 
 const hasFlag = (active: Active[], type: EffectType) => active.some((e) => e.type === type)
@@ -326,7 +353,11 @@ function damageOf({ weapon, skills, toggles, sharpnessColor, horn }: DamageInput
   if (r0 === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
   if (hunterTypeOfClass(weapon.class) !== 'blade') return { ok: false, reason: 'Gunner damage is not modeled yet.', trueRaw: r0 }
 
-  const active = activeEffects(gearOf(weapon, horn), skills, toggles, registry)
+  const active = resolveMixedGroups(
+    activeEffects(gearOf(weapon, horn), skills, toggles, registry),
+    ['rawPercent', 'rawFlat'],
+    (list) => r0 * combine(list, 'rawPercent') + combine(list, 'rawFlat'),
+  )
 
   const bar = hasFlag(active, 'sharpnessPlus') ? 'plus' : 'base'
   const points = weapon.sharpness?.[bar]
@@ -418,7 +449,8 @@ export function calculateDefense({ base, weaponClass, hornNotes = null, horn, sk
   const all = activeEffects(gearOf(weaponClass === null ? null : { class: weaponClass, hornNotes }, horn), skills, toggles, registry)
   // Immunity to Defense Down (Iron Wall, Iron Skin): negative defense percent and flat values are ignored.
   const immune = hasFlag(all, 'defenseDownImmunity')
-  const active = immune ? all.filter((e) => !((e.type === 'defenseFlat' && e.v < 0) || (e.type === 'defensePercent' && e.v < 1))) : all
+  const unhurt = immune ? all.filter((e) => !((e.type === 'defenseFlat' && e.v < 0) || (e.type === 'defensePercent' && e.v < 1))) : all
+  const active = resolveMixedGroups(unhurt, ['defensePercent', 'defenseFlat'], (list) => base * combine(list, 'defensePercent') + combine(list, 'defenseFlat'))
   const percentFactor = combine(active, 'defensePercent')
   const flatTotal = combine(active, 'defenseFlat')
   const songFactor = combine(active, 'songDefense')

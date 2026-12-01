@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { Section } from '@/components/layout/Section'
 import { Button } from '@/components/ui/button'
-import type { BuffArea, BuffSource } from '@/lib/buffRegistry'
+import { buffAreas, type BuffArea, type BuffSource } from '@/lib/buffRegistry'
 import { kinsectText, type ToggleEntry } from '@/lib/damage'
 import { cn } from '@/lib/utils'
+import { consumablesOf } from '@/state/damageControls'
 import type { DamageState } from '@/state/useDamageControls'
 
 const SOURCE_TITLE: Record<BuffSource, string> = { skill: 'Skills', item: 'Items', song: 'Songs', kinsect: 'Kinsect' }
@@ -92,6 +93,57 @@ export function BuffGroup({
   )
 }
 
+/** The consumables of one area: the added ones as chips with a remove button, and a native selector to add the others. */
+function Consumables({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
+  const all = consumablesOf().filter((b) => buffAreas(b).includes(area))
+  const added = all.filter((b) => dmg.controls.added.includes(b.id))
+  const options = all.filter((b) => !dmg.controls.added.includes(b.id))
+  const optgroups = [...new Set(options.map((b) => b.consumable))]
+  if (added.length === 0 && options.length === 0) return null
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {added.map((b) => (
+        <span key={b.id} className="inline-flex items-center gap-0.5">
+          <BuffChip
+            entry={{ id: b.id, label: b.label, short: null, condition: null, default: false, areas: [area] }}
+            on={dmg.toggles[b.id] ?? false}
+            onChange={(on) => dmg.setToggle(b.id, on)}
+          />
+          <button
+            type="button"
+            aria-label={`Remove ${b.label}`}
+            onClick={() => dmg.removeItem(b.id)}
+            className="flex size-6 items-center justify-center rounded-full text-sm leading-none text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        </span>
+      ))}
+      {options.length > 0 && (
+        <select
+          aria-label="Add item"
+          value=""
+          onChange={(e) => e.target.value && dmg.addItem(e.target.value)}
+          className="h-8 max-w-full rounded-md border border-input bg-card px-2 text-sm"
+        >
+          <option value="">Add item…</option>
+          {optgroups.map((g) => (
+            <optgroup key={g} label={g}>
+              {options
+                .filter((b) => b.consumable === g)
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.label}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+      )}
+    </div>
+  )
+}
+
 /** The toggleable buffs of one area, by source. The same buff id is the same state wherever it shows. */
 function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
   const groups = dmg.groups
@@ -110,6 +162,7 @@ function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
           note={g.source === 'song' ? `Notes: ${dmg.weapon?.hornNotes}` : g.source === 'kinsect' ? kinsectText(dmg.kinsect) : undefined}
         />
       ))}
+      <Consumables dmg={dmg} area={area} />
     </>
   )
 }

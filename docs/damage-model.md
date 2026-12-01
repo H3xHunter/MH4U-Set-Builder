@@ -37,6 +37,10 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
 - A skill effect's `value` is per positive tier. A negative tier `-n` uses the value of tier `n` inverted: negated for an
   add type, divided for a mult type (percent `p` is the factor `1 + p/100`). Negative tiers are never written as separate numbers.
 - **Exclusive sets:** buffs with the same `exclusiveSet` overwrite each other: only one applies, as a whole (see "Non-stacking groups").
+- **Mixed groups:** when the effects of one group name come from different effect types (a flat and a percent, such as Adamant
+  Seed `defenseFlat` +20 and Adamant Pill `defensePercent` +30%), only one buff can apply. Each candidate is evaluated alone with the
+  final defense (or the final raw, for `rawPercent`/`rawFlat`) and the larger result wins; a tie goes to registry order. This is the
+  general rule of the group resolver (`resolveMixedGroups` in damage.ts), not a special case. Groups of one type keep the rule below.
 - **Groups:** inside a group (per effect type) the best positive value wins and the worst negative one still applies on top.
   Then add types sum their groups and mult types multiply them.
 - **Ids are a storage format** (toggle states will be saved by id): they match `/^[a-z0-9:_.-]{1,64}$/` and must never be
@@ -155,6 +159,36 @@ Source of every number: **the owner, MH4U in-game.** Resistances are not touched
 - Armorcharm and Armortalon are on by default, so the default total is 30 above armor plus weapon bonus. An empty build still
   shows "-".
 
+## Consumables
+
+**Source of every value: the owner.** A consumable is a registry entry with `consumable` (the selector's optgroup label) and a toggle
+that defaults to off. It is not one of the always-present chips: the player adds it from the "Add item" selector in the Attack
+or Defense section (the selector lists only that section's items that are not added yet). Adding sets its toggle on and shows
+a chip with a remove button; removing deletes the chip and its toggle. The added list is session-only controls state (not
+cleared when the weapon changes, validated: known consumable ids only, no duplicates, at most as many as there are
+consumables; `parseAddedItems` is the validating parse for future persistence). "Reset buffs" turns the toggles off and keeps
+the added chips. `calculateDamage` and `calculateDefense` only look at the toggles.
+
+| Item (DB name) | Effect | Group |
+|---|---|---|
+| Attack Up (S) / (M) / (L) (meal) | `rawFlat` +3 / +5 / +7 | `raw-flat:consumable-c` |
+| Demondrug, Mega Demondrug | `rawFlat` +5, +7 | `raw-flat:consumable-c` |
+| Might Seed, Might Pill | `rawFlat` +10, +25 | `raw-flat:consumable-d` |
+| Armorskin, Mega Armorskin | `defenseFlat` +15, +25 | `defense-flat:skin-food` |
+| Defense Up (S) / (M) / (L) / (XL) (meal) | `defenseFlat` +10 / +15 / +20 / +25 | `defense-flat:skin-food` |
+| Adamant Seed | `defenseFlat` +20 | `adamant` (mixed) |
+| Adamant Pill | `defensePercent` +30% | `adamant` (mixed) |
+
+Best wins inside each group; the groups add (flat) or multiply (percent) with each other and with the Defense skill group, Iron
+Wall, Powercharm, Powertalon, Armorcharm and Armortalon. **Assumption (the owner's): the Armorskins and the meal Defense Ups share
+one group.** The meal entries are labeled "(meal)" so they are not confused with the Attack and Defense skills. The names are the
+database names (items 16 Demondrug, 17 Mega Demondrug, 18 Might Pill, 19 Armorskin, 20 Mega Armorskin, 21 Adamant Pill, 193 Might
+Seed, 194 Adamant Seed); `items.json` only ships Armorskin, so the names live in the registry. Adamant: with base 700 the Seed gives
+720 and the Pill 910 (not stacked); with base 60 the Seed (80) beats the Pill (78); with base 70 the Pill (91) beats the Seed (90).
+
+**Palico and Felyne buffs are intentionally not modeled** (Felyne Booster, Felyne Heroics, Cool Cat, Felyne Specialist, Felyne
+Defender and the like).
+
 ## Horn songs
 
 **Source of every value: the owner. Encore is always assumed.** Which songs exist comes from the data: `horn.json` (the
@@ -247,7 +281,7 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 
 ## Pending
 
-- **Not modeled on purpose:** Palico and consumable items (demon drug and the like), Felyne Heroics, Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
+- **Not modeled on purpose:** Palico and Felyne buffs (Booster, Heroics, Cool Cat, Specialist, Defender), Worrywart (tree 46, -10 points, not an inverse of Adrenaline) and chance-based reductions.
 - **Gunner damage**, including the gunner crit values above.
 - **Defense rounding:** the in-game rounding of a fractional defense is unverified; the card shows up to one decimal.
 
@@ -260,9 +294,11 @@ for each row:
 |---|---|---|---|
 | A | Powercharm +6 | `raw-flat:powercharm` | matches |
 | B | Powertalon +9 | `raw-flat:powertalon` | matches |
-| C, D, E | Demon Drug and Kitchen Atk Up; Might Seed, Might Pill, Cool Cat; Felyne Booster | not in the registry yet | for 4c |
+| C | Demondrug, Mega Demondrug, Kitchen Atk Up S/M/L | `raw-flat:consumable-c` | matches (Consumables) |
+| D | Might Seed, Might Pill (Cool Cat is a Felyne buff, not modeled) | `raw-flat:consumable-d` | matches |
+| E | Felyne Booster | not modeled | out of scope |
 | F | Attack Up skill tiers | `raw-flat:attack` | matches. Edgemaster (Honed Blade, +20) is in the same group today; pending the owner's answer, not changed |
-| G | Adrenaline, Wrath Awoken (Felyne Heroics x1.35 is for 4c) | raw: `raw-pct:low-health`; defense: `defense-flat:low-health` | matches (Adrenaline's defense group was renamed from `defense-flat:adrenaline` so it is shared with Wrath) |
+| G | Adrenaline, Wrath Awoken (Felyne Heroics is a Felyne buff, not modeled) | raw: `raw-pct:low-health`; defense: `defense-flat:low-health` | matches (Adrenaline's defense group was renamed from `defense-flat:adrenaline` so it is shared with Wrath) |
 | H | Hunting Horn attack songs (S, L, and the attack part of Attack & Defense (S)) | `song:raw` | matches |
 | I | Fortify | `raw-pct:death-count` (raw), `defense-pct:fortify` (defense) | matches. Pro Dirty Fencer, which is not in the table, shares `raw-pct:death-count` as the owner said earlier |
 | J | Challenger, Peak Performance, Prudence (Fleet Feet), Latent Power | exclusive set `overwrite:j` | only one applies, as a whole (see below) |

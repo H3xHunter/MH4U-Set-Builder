@@ -13,9 +13,45 @@ export interface DamageControls {
   overrides: Readonly<Record<string, boolean>>
   /** The color chosen for one weapon; it belongs to that weapon only. */
   sharpness: { weaponId: number; color: number } | null
+  /** The consumables the player added (ids, no duplicates); an added one shows as a chip with a remove button. */
+  added: readonly string[]
 }
 
-export const INITIAL_CONTROLS: DamageControls = { overrides: {}, sharpness: null }
+export const INITIAL_CONTROLS: DamageControls = { overrides: {}, sharpness: null, added: [] }
+
+/** The consumable buffs of a registry (the ones the "Add item" selector offers). */
+export const consumablesOf = (registry: Registry = BUFFS) => registry.filter((b) => b.consumable)
+
+/**
+ * For an id list that may come from storage (untrusted): only known consumable ids, no duplicates, at most as many as there are
+ * consumables; anything else is dropped. Never throws.
+ */
+export function parseAddedItems(raw: unknown, registry: Registry = BUFFS): string[] {
+  const known = new Set(consumablesOf(registry).map((b) => b.id))
+  const out: string[] = []
+  try {
+    if (!Array.isArray(raw)) return out
+    for (const id of raw.slice(0, known.size * 2)) {
+      if (typeof id === 'string' && known.has(id) && !out.includes(id) && out.length < known.size) out.push(id)
+    }
+  } catch {
+    // A hostile array (a throwing getter or proxy) gives what was read so far.
+  }
+  return out
+}
+
+/** Add a consumable and switch it on. An unknown id, a duplicate, or a full list changes nothing. */
+export function addItem(c: DamageControls, id: string, registry: Registry = BUFFS): DamageControls {
+  const known = consumablesOf(registry)
+  if (!known.some((b) => b.id === id) || c.added.includes(id) || c.added.length >= known.length) return c
+  return { ...setToggle(c, id, true, registry), added: [...c.added, id] }
+}
+
+/** Remove an added consumable and its toggle. An id that is not added changes nothing. */
+export function removeItem(c: DamageControls, id: string, registry: Registry = BUFFS): DamageControls {
+  if (!c.added.includes(id)) return c
+  return { ...setToggle(c, id, false, registry), added: c.added.filter((x) => x !== id) }
+}
 
 /** The full toggle map: registry defaults with the overrides on top. */
 export const resolveToggles = (c: DamageControls, registry: Registry = BUFFS): Record<string, boolean> => ({

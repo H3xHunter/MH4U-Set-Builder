@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { SkillTree, Weapon } from '@/data/types'
 import { applyAction, emptyBuild, type BuildContext } from '@/state/build'
-import { chooseSharpness, computeDamage, INITIAL_CONTROLS, setToggle, type DamageControls } from '@/state/damageControls'
+import { addItem, chooseSharpness, computeDamage, INITIAL_CONTROLS, setToggle, type DamageControls } from '@/state/damageControls'
 import { deriveBuild } from '@/state/derive'
 import { ALL_SONG_ROWS, ALL_SONGS_NOTES, mkArmor, mkData, mkWeapon } from '@/state/fixtures'
 import { loadRealData } from '@/data/real-data-fixture'
@@ -52,11 +52,11 @@ function state(weaponId: number | null, armorId: number | null = null, controls:
   let s = emptyBuild()
   if (weaponId !== null) s = applyAction(s, { type: 'setWeapon', weapon: { kind: 'data', weaponId } }, ctx)
   if (armorId !== null) s = applyAction(s, { type: 'setArmor', slot: 'head', armorId }, ctx)
-  return { ...computeDamage(deriveBuild(s, ctx), trees, controls, horn), setToggle: noop, reset: noop, chooseColor: noop }
+  return { ...computeDamage(deriveBuild(s, ctx), trees, controls, horn), setToggle: noop, reset: noop, chooseColor: noop, addItem: noop, removeItem: noop }
 }
-/** Rendered text: markup and React's text-node separators removed. */
+/** Rendered text: markup, React's text-node separators and the contents of selects (see the Consumables tests) removed. */
 const text = (node: React.ReactElement) =>
-  renderToStaticMarkup(node).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+  renderToStaticMarkup(node).replace(/<select[\s\S]*?<\/select>/g, ' ').replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
 const html = (node: React.ReactElement) => renderToStaticMarkup(node)
 const card = (d: DamageState) => text(<DamageCard dmg={d} />)
 
@@ -267,6 +267,45 @@ describe('overridden buffs (exclusive set)', () => {
     const d = state(1, 5)
     expect(d.overridden).toEqual(['skill:peak-performance']) // Latent Power is off by default: Challenger beats Peak
     expect(html(<BuffsCard dmg={state(1, 3)} />)).not.toContain('overridden')
+  })
+})
+
+describe('Consumables in the Buffs card', () => {
+  const pressed = (d: DamageState) => [...html(<BuffsCard dmg={d} />).matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), m[1]])
+  const options = (h: string) => [...h.matchAll(/<select[^>]*aria-label="Add item"[^>]*>([\s\S]*?)<\/select>/g)].map((m) => [...m[1].matchAll(/<option value="([^"]*)"/g)].map((o) => o[1]))
+  const optgroups = (h: string) => [...h.matchAll(/<optgroup label="([^"]*)"/g)].map((m) => m[1])
+
+  it('two selectors (Attack and Defense) list only their own section items, grouped; no consumable is on until added', () => {
+    const h = html(<BuffsCard dmg={state(1, 1)} />)
+    const [atk, def] = options(h)
+    expect(atk).toEqual(['', 'item:kitchen-attack-s', 'item:kitchen-attack-m', 'item:kitchen-attack-l', 'item:demondrug', 'item:mega-demondrug', 'item:might-seed', 'item:might-pill'])
+    expect(def).toEqual(['', 'item:armorskin', 'item:mega-armorskin', 'item:meal-defense-s', 'item:meal-defense-m', 'item:meal-defense-l', 'item:meal-defense-xl', 'item:adamant-seed', 'item:adamant-pill'])
+    expect(optgroups(h)).toEqual(['Demondrug and meals', 'Might Seed and Pill', 'Armorskin and meals', 'Adamant Seed and Pill'])
+    expect(h).not.toMatch(/\sstyle="/)
+    expect(pressed(state(1, 1)).map((p) => p[0])).toEqual(['Attack Up (L)', 'Powercharm', 'Powertalon', 'Armorcharm', 'Armortalon'])
+    expect(h).not.toContain('aria-label="Remove')
+    expect(html(<BuffsCard dmg={state(null)} />)).toContain('aria-label="Add item"') // Defense still has its selector
+    expect(options(html(<BuffsCard dmg={state(null)} />))).toHaveLength(1)
+  })
+
+  it('an added item is a chip (on) with a Remove button and leaves the selector', () => {
+    const c = addItem(addItem(INITIAL_CONTROLS, 'item:might-pill'), 'item:adamant-pill')
+    const d = state(1, 1, c)
+    const h = html(<BuffsCard dmg={d} />)
+    expect(pressed(d)).toEqual(expect.arrayContaining([['Might Pill', 'true'], ['Adamant Pill', 'true']]))
+    expect(h).toContain('aria-label="Remove Might Pill"')
+    expect(h).toContain('aria-label="Remove Adamant Pill"')
+    const [atk, def] = options(h)
+    expect(atk).not.toContain('item:might-pill')
+    expect(atk).toContain('item:might-seed')
+    expect(def).not.toContain('item:adamant-pill')
+    expect(def).toContain('item:adamant-seed')
+    expect(d.result?.ok && d.result.rawBeforeSong).toBe(240 + 20 + 15 + 25) // Attack Up (L), charm and talon, Might Pill
+  })
+
+  it('when every item of a section is added, its selector is gone', () => {
+    const c = ['item:armorskin', 'item:mega-armorskin', 'item:meal-defense-s', 'item:meal-defense-m', 'item:meal-defense-l', 'item:meal-defense-xl', 'item:adamant-seed', 'item:adamant-pill'].reduce((acc, id) => addItem(acc, id), INITIAL_CONTROLS)
+    expect(options(html(<BuffsCard dmg={state(1, 1, c)} />))).toHaveLength(1) // only the Attack one is left
   })
 })
 

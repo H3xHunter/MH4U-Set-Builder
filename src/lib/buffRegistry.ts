@@ -124,6 +124,11 @@ export interface Buff {
    * nothing. The one-only rule is the owner's; the winner (the highest EFR, ties to registry order) is an assumption.
    */
   exclusiveSet?: string
+  /**
+   * A consumable (drug, seed, pill, meal): not listed among the always-present chips; the player adds it from the card's
+   * "Add item" selector. The value is the selector's optgroup label. It counts only while its toggle is on (default off).
+   */
+  consumable?: string
   /** A horn song: exists only while the equipped horn's notes have a horn.json row with this effect1 name. */
   hornEffect?: string
   /** Absent: always on whenever available. */
@@ -145,6 +150,15 @@ const eleAtk = (id: string, tree: number, element: string): Buff => ({
     { type: 'elementMult', group: `ele-atk:${element}`, element, value: { 10: 5, 15: 10, 20: 15 } },
     { type: 'elementFlat', group: `ele-atk:${element}`, element, value: { 10: 40, 15: 60, 20: 90 } },
   ],
+})
+
+const consumable = (id: string, label: string, optgroup: string, effects: readonly Effect[]): Buff => ({
+  id: `item:${id}`,
+  label,
+  source: 'item',
+  consumable: optgroup,
+  toggle: { default: false },
+  effects,
 })
 
 export const BUFFS: readonly Buff[] = [
@@ -460,6 +474,32 @@ export const BUFFS: readonly Buff[] = [
     toggle: { default: true },
     effects: [{ type: 'defenseFlat', group: 'defense-flat:armortalon', value: 18 }],
   },
+
+  // Consumables (SOURCE: owner; Palico and Felyne buffs (Booster, Heroics, Cool Cat, Specialist, Defender) are intentionally
+  // not modeled). Added from the "Add item" selector, default off. Attack: rawFlat, best wins inside each group, groups add.
+  ...[
+    { id: 'kitchen-attack-s', label: 'Attack Up (S) (meal)', v: 3 },
+    { id: 'kitchen-attack-m', label: 'Attack Up (M) (meal)', v: 5 },
+    { id: 'kitchen-attack-l', label: 'Attack Up (L) (meal)', v: 7 },
+    { id: 'demondrug', label: 'Demondrug', v: 5 },
+    { id: 'mega-demondrug', label: 'Mega Demondrug', v: 7 },
+  ].map(({ id, label, v }): Buff => consumable(id, label, 'Demondrug and meals', [{ type: 'rawFlat', group: 'raw-flat:consumable-c', value: v }])),
+  ...[
+    { id: 'might-seed', label: 'Might Seed', v: 10 },
+    { id: 'might-pill', label: 'Might Pill', v: 25 },
+  ].map(({ id, label, v }): Buff => consumable(id, label, 'Might Seed and Pill', [{ type: 'rawFlat', group: 'raw-flat:consumable-d', value: v }])),
+  // Defense. The Armorskins and the meal Defense Ups share one flat group (assumption: the owner assumed they share one).
+  ...[
+    { id: 'armorskin', label: 'Armorskin', v: 15 },
+    { id: 'mega-armorskin', label: 'Mega Armorskin', v: 25 },
+    { id: 'meal-defense-s', label: 'Defense Up (S) (meal)', v: 10 },
+    { id: 'meal-defense-m', label: 'Defense Up (M) (meal)', v: 15 },
+    { id: 'meal-defense-l', label: 'Defense Up (L) (meal)', v: 20 },
+    { id: 'meal-defense-xl', label: 'Defense Up (XL) (meal)', v: 25 },
+  ].map(({ id, label, v }): Buff => consumable(id, label, 'Armorskin and meals', [{ type: 'defenseFlat', group: 'defense-flat:skin-food', value: v }])),
+  // Adamant: a MIXED group (flat versus percent); the group resolver keeps the candidate with the larger final defense.
+  consumable('adamant-seed', 'Adamant Seed', 'Adamant Seed and Pill', [{ type: 'defenseFlat', group: 'adamant', value: 20 }]),
+  consumable('adamant-pill', 'Adamant Pill', 'Adamant Seed and Pill', [{ type: 'defensePercent', group: 'adamant', value: 30 }]),
 
   // Hunting Horn songs. SOURCE: the owner. Encore is always assumed. A song exists only when the equipped horn's notes
   // have a horn.json row with its effect name (`hornEffect`); the other effects of the table (health, resistances, wind
