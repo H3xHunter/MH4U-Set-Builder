@@ -3,6 +3,7 @@ import { ARMOR_SLOTS, type ArmorSlot, type GameData, type SavedCharm } from '@/d
 import {
   addCharm,
   CHARMS_KEY,
+  defaultStorage,
   deleteCharm,
   duplicateCharm,
   loadCharms,
@@ -23,6 +24,7 @@ import {
   type Target,
 } from './build'
 import { deriveBuild, type DerivedBuild } from './derive'
+import { createBuildStore } from './persistBuild'
 
 type HookAction = Action | { type: 'normalize' }
 
@@ -48,7 +50,12 @@ export function useBuild(data: GameData) {
   const [storageError, setStorageError] = useState<string | null>(null)
   const ctx = useMemo<BuildContext>(() => ({ data, charms }), [data, charms])
   const reducer = useMemo(() => makeReducer(ctx), [ctx])
-  const [build, dispatch] = useReducer(reducer, null, emptyBuild)
+  // Read the saved build once, before the first render that uses it; the saved charms are already loaded, so a charm id can be checked.
+  const [session] = useState(() => {
+    const store = createBuildStore(defaultStorage())
+    return { store, restored: store.load({ data, charms: loaded.charms }) }
+  })
+  const [build, dispatch] = useReducer(reducer, null, () => session.restored?.build ?? emptyBuild())
 
   const commit = useCallback(
     (next: SavedCharm[]) => {
@@ -80,6 +87,9 @@ export function useBuild(data: GameData) {
   return {
     ctx,
     build,
+    /** The saved build store and the buff controls it restored (null when nothing was restored); see persistBuild.ts. */
+    store: session.store,
+    restoredControls: session.restored?.controls ?? null,
     derived,
     treeNames,
     totals: slotTotals(build, derived, ctx),

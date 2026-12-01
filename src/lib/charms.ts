@@ -35,7 +35,7 @@ export type CharmResult = { ok: true; charm: SavedCharm } | { ok: false; errors:
 export type CharmListResult = { ok: true; charms: SavedCharm[] } | { ok: false; errors: string[] }
 
 /** Reading `globalThis.localStorage` itself can throw (blocked site data, some private modes). */
-function defaultStorage(): StorageLike | null {
+export function defaultStorage(): Storage | null {
   try {
     return globalThis.localStorage ?? null
   } catch {
