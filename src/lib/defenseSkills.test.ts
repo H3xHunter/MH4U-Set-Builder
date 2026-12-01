@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { mkWeapon } from '@/state/fixtures'
+import { mkWeapon, only } from '@/state/fixtures'
 import { BUFFS, buffAreas, type Buff } from './buffRegistry'
 import { calculateDamage, calculateDefense, defaultToggles, listToggles, type SkillTotals } from './damage'
 
 const data = loadRealData()
 const real = (id: number) => data.weapons.find((w) => w.id === id) as Weapon
-const IDS = Object.keys(defaultToggles())
-/** Every buff off except the ids in `on`. */
-const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, false])), ...Object.fromEntries(on.map((id) => [id, true])) })
 const def = (skills: SkillTotals, on: string[], base = 700) => calculateDefense({ base, weaponClass: 'Great Sword', skills, toggles: only(...on) })
 const buff = (id: string) => BUFFS.find((b) => b.id === id) as Buff
 

@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { mkWeapon } from '@/state/fixtures'
+import { mkWeapon, only } from '@/state/fixtures'
 import { BUFFS, SONG_BUFF_BY_EFFECT } from './buffRegistry'
-import { calculateDamage, calculateDefense, defaultToggles, hornSongs, listToggles } from './damage'
+import { calculateDamage, calculateDefense, hornSongs, listToggles } from './damage'
 
 const data = loadRealData()
 const horns = data.weapons.filter((w) => w.class === 'Hunting Horn')
-const IDS = Object.keys(defaultToggles())
-/** Every buff off except the ids in `on`, so a test turns on only what it checks. */
-const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, false])), ...Object.fromEntries(on.map((id) => [id, true])) })
 const real = (id: number) => data.weapons.find((w) => w.id === id) as Weapon
 
 /** The song buff ids a note code can play, by the registry's own availability (through listToggles). */

@@ -84,7 +84,7 @@ and never throws.
 
 ## The cards
 
-Session-only state (toggle overrides over the registry defaults, and the chosen sharpness color); nothing is stored yet.
+Session-only state (toggle overrides over the registry defaults, the chosen sharpness color, and the list of added consumables); nothing is stored yet.
 The chosen sharpness color is dropped whenever the equipped weapon changes (including to no weapon), so returning to a
 weapon shows the top color again; toggle overrides are kept. It also falls back to the top color for good if the active bar
 no longer has it (Handicraft switched off).
@@ -94,10 +94,24 @@ no longer has it (Handicraft switched off).
   more damage), the breakdown (true raw, raw after buffs, affinity, crit factor, sharpness with its multipliers), the sharpness
   selector, and the Weakness Exploit note when the flag is set. Multipliers show their exact digits (x1.075). A result that
   is not available shows its reason and the true raw if it can be computed.
-- **Buffs card:** an "Attack" section with Skills (the ones the build provides, named by the tier reached), Items, Songs
-  (only the ones the equipped horn's notes can play, with a muted "Notes: PBR" line; a horn with none of the supported songs shows "No damage or defense songs for this horn") and Kinsect (Insect Glaive; the active combination
-  as text, such as "Triple Up: +25% raw, +8% defense", "Red + White: +20% raw", "White + Orange: +6% defense" or "No combination active"). "Reset buffs" returns every toggle to its default. Below it, a "Defense" section with the buffs that have defense effects (Defense skill, Adrenaline, Fortify, Armorcharm and
-  Armortalon, the horn songs, the kinsect buffs).
+- **Buffs card:** an "Attack" section and a "Defense" section. Each lists the buffs that have effects in that area, as pill
+  chips (a filled dot when on, a hollow one when off, with the condition as small text) in native collapsible groups by
+  source, titled "Skills (on/total)" and so on; a group with 6 entries or fewer starts open, a larger one starts closed, and
+  the open state is kept across toggles. A chip is a toggle: it can be switched on or off at any time.
+  - Attack: Skills (the ones the build provides, named by the tier reached), Items, Songs (only the ones the equipped horn's
+    notes can play, with a muted "Notes: PBR" line; a horn with none of the supported songs shows "No damage or defense
+    songs for this horn") and Kinsect (Insect Glaive; the active combination as text, such as "Triple Up: +25% raw, +8%
+    defense", "Red + White: +20% raw", "White + Orange: +6% defense" or "No combination active").
+  - Defense: Defense skill, Adrenaline, Wrath Awoken, Iron Wall, Iron Skin, Fortify, Armorcharm and Armortalon, the horn
+    songs and the kinsect buffs, plus the defense consumables.
+  - A buff that an exclusive set overwrites (Challenger, Peak, Fleet Feet, Latent Power) keeps its chip and shows
+    "(overridden)" after its name; it can still be toggled but applies nothing while another member of its set wins.
+  - Each section ends with a native "Add item" select that lists that section's consumables not yet added, grouped by kind.
+    Choosing one adds it as a chip, switched on, with a remove button; removing deletes the chip and its toggle. The select
+    disappears when every item of that section is added. The attack select shows for any equipped weapon, including a gunner
+    weapon, where damage is not modeled.
+  - "Reset buffs" puts every toggle back to its registry default and keeps the chosen sharpness color. Added consumables stay
+    as chips, but their default is off, so they turn off; use the chip's remove button to take one away.
 - **Weapon picker:** a "True" column after Attack shows `attack / class multiplier` (an integer) for every class; on narrow screens the row's second line shows "True 240".
 - **Mobile summary:** EFR and EFE (the shown value of each instance, "Status " before a status value, " / " between two,
   an en dash when unavailable) next to the defense total.
@@ -168,8 +182,8 @@ that defaults to off. It is not one of the always-present chips: the player adds
 or Defense section (the selector lists only that section's items that are not added yet). Adding sets its toggle on and shows
 a chip with a remove button; removing deletes the chip and its toggle. The added list is session-only controls state (not
 cleared when the weapon changes, validated: known consumable ids only, no duplicates, at most as many as there are
-consumables; `parseAddedItems` is the validating parse for future persistence). "Reset buffs" turns the toggles off and keeps
-the added chips. `calculateDamage` and `calculateDefense` only look at the toggles.
+consumables; `parseAddedItems` is the validating parse for future persistence). "Reset buffs" puts every toggle back to its default (off, for a consumable)
+and keeps the added chips. `calculateDamage` and `calculateDefense` only look at the toggles.
 
 | Item (DB name) | Effect | Group |
 |---|---|---|

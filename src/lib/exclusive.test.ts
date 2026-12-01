@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { mkWeapon } from '@/state/fixtures'
+import { mkWeapon, only } from '@/state/fixtures'
 import { BUFFS, type Buff } from './buffRegistry'
-import { calculateDamage, defaultToggles, overriddenBuffs, type DamageInput, type SkillTotals } from './damage'
+import { calculateDamage, overriddenBuffs, type DamageInput, type SkillTotals } from './damage'
 
 const data = loadRealData()
 const horn = data.weapons.find((w) => w.id === 5984) as Weapon // Rinforzato: PBR, true raw 240, affinity 0, white on the base bar
-const IDS = Object.keys(defaultToggles())
-/** Every buff off except the ids in `on`: items and songs stay off. */
-const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, false])), ...Object.fromEntries(on.map((id) => [id, true])) })
 const input = (skills: SkillTotals, on: string[], weapon = horn): DamageInput => ({ weapon, skills, toggles: only(...on), horn: data.horn })
 const run = (skills: SkillTotals, on: string[], weapon = horn) => {
   const r = calculateDamage(input(skills, on, weapon))

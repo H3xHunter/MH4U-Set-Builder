@@ -1,4 +1,5 @@
 // Test-only builders for small GameData fixtures. Not imported by app code.
+import { defaultToggles } from '@/lib/damage'
 import type { Armor, ArmorSlot, Decoration, GameData, HornSong, SkillTree, Weapon } from '@/data/types'
 
 export const mkArmor = (id: number, slot: ArmorSlot, slots: number, over: Partial<Armor> = {}): Armor => ({
@@ -90,3 +91,9 @@ export const ALL_SONG_ROWS: HornSong[] = [
   'Status Attack Boost',
   'Health Rec (S) & Affinity Boost',
 ].map((effect1) => ({ notes: ALL_SONGS_NOTES, song: 'WW', effect1, effect2: 'N/A', duration: '', extension: '' }))
+
+/** Every buff off except the ids in `on`, so a test turns on only what it checks. */
+export const only = (...on: string[]) => ({
+  ...Object.fromEntries(Object.keys(defaultToggles()).map((id) => [id, false])),
+  ...Object.fromEntries(on.map((id) => [id, true])),
+})

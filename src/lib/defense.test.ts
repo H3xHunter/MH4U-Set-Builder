@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { ALL_SONG_ROWS, ALL_SONGS_NOTES, mkWeapon } from '@/state/fixtures'
+import { ALL_SONGS_NOTES, ALL_SONG_ROWS, mkWeapon, only } from '@/state/fixtures'
 import { BUFFS } from './buffRegistry'
-import { calculateDamage, calculateDefense, defaultToggles, type SkillTotals } from './damage'
+import { calculateDamage, calculateDefense, type SkillTotals } from './damage'
 
 const data = loadRealData()
 const gs = data.weapons.find((w) => w.id === 5014) as Weapon // Great Sword, true raw 240, +30% affinity, white
-const IDS = Object.keys(defaultToggles())
-/** Every buff off except the ids in `on`, so a test turns on only what it checks. */
-const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, false])), ...Object.fromEntries(on.map((id) => [id, true])) })
 
 const def = (
   base: number,

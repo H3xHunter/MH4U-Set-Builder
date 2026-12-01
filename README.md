@@ -19,7 +19,7 @@ No download, no account, no install. Everything runs in your browser.
 - Torso Up handled correctly
 - Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs (the ones the equipped horn's notes can play), consumables you add from a selector (drugs, seeds, pills, meal bonuses) and kinsect combinations, and a true raw column in the weapon picker
 - Defense buffs (Defense skill, Adrenaline, Wrath Awoken, Iron Wall, Iron Skin (immunity to Defense Down), Fortify, Armorskin and meal bonuses, Armorcharm and Armortalon, horn songs, kinsect) that change the defense total and damage reduction
-- Planned: gunner damage, consumables, and saving your buff choices
+- Planned: gunner damage and saving your buff choices
 
 This is a theorycrafting tool. It does not search for or optimize sets. Find a set you like with any set searcher, then recreate and tweak it here.
 
