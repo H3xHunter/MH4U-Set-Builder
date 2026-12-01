@@ -112,7 +112,7 @@ no longer has it (Handicraft switched off).
     weapon, where damage is not modeled.
   - "Reset buffs" puts every toggle back to its registry default and keeps the chosen sharpness color. Added consumables stay
     as chips, but their default is off, so they turn off; use the chip's remove button to take one away.
-- **Weapon picker:** a "True" column after Attack shows `attack / class multiplier` (an integer) for every class; on narrow screens the row's second line shows "True 240".
+- **Weapon picker:** every row has the name on its first line (indented by tree depth) and its stats on a second line at every screen width: "Atk", "True" (`attack / class multiplier`, an integer, for every class, such as "True 240"), "Aff", the element or status, and the slots. There is no column header row.
 - **Mobile summary:** EFR and EFE (the shown value of each instance, "Status " before a status value, " / " between two,
   an en dash when unavailable) next to the defense total.
 
@@ -185,8 +185,8 @@ Display and picker logic only: no damage number and no song buff changes. The co
   (`--note-ink`). The accessible label spells the colors ("Purple, Blue, Red"); color is never the only carrier. An unexpected
   letter gets a neutral circle with the letter. Contrast of the ink on each circle: W 17.64, P 5.15, R 4.94, O 7.88, Y 11.51,
   G 7.81, B 6.05, C 9.19 (all at least 4.5:1).
-- **Where:** on every Hunting Horn row of the weapon picker (next to the name at md width and up; on the row's second line after
-  "True" below md) and in the Buffs card Songs group, in place of the old "Notes: XYZ" text. The "No damage or defense songs for
+- **Where:** on every Hunting Horn row of the weapon picker, on the row's second line between "True" and "Aff" (there is no
+  Notes column), and in the Buffs card Songs group, in place of the old "Notes: XYZ" text. The "No damage or defense songs for
   this horn" message is unchanged.
 - **Song card:** the notes are a button of their own. It opens a compact centered native `<dialog>` (`showModal()`, 28rem max
   width, scrolls inside) that closes with Esc, a backdrop click or the close button; the browser returns focus to the button.

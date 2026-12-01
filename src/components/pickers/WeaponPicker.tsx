@@ -29,9 +29,6 @@ import { keyHint, selectClass } from './pickerStyles'
 
 const DOUBLE_TITLE = 'Two possible values. Damage uses their average.'
 const NO_FOLDS: ReadonlySet<number> = new Set()
-const COLS = 'md:grid md:grid-cols-[minmax(0,1fr)_56px_56px_120px_150px_64px] md:items-center md:gap-3'
-/** Hunting Horn lists have a Notes column of their own, so the circles never crowd a deep tree name. */
-const COLS_HORN = 'md:grid md:grid-cols-[minmax(0,1fr)_76px_56px_56px_120px_150px_64px] md:items-center md:gap-3'
 const knownClass = (c: string): c is WeaponClass => (WEAPON_CLASSES as readonly string[]).includes(c)
 const hunterName = (h: PlayStyle) => (h === 'blade' ? 'Blademaster' : 'Gunner')
 
@@ -150,7 +147,7 @@ export function WeaponRow({
       className={cn('cursor-pointer border-b px-4 py-2', active ? 'bg-row-hover' : 'hover:bg-row-hover/60', (row.context || muted) && 'opacity-50')}
       onClick={() => onPick(w)}
     >
-      <div className={w.class === 'Hunting Horn' ? COLS_HORN : COLS}>
+      <div>
         <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: row.depth * 16 }}>
           {row.hasChildren && foldable ? (
             <button
@@ -174,22 +171,19 @@ export function WeaponRow({
           <RarityBadge rarity={w.rarity} />
           {w.final && <span className="rounded border border-primary/50 px-1 text-[10px] leading-4 text-primary">FINAL</span>}
         </div>
-        {w.class === 'Hunting Horn' && (
-          <div className="hidden md:block">{notes && <NotesButton weaponName={w.name} notes={notes} rows={horn} />}</div>
-        )}
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-7 text-xs md:contents md:pl-0">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-7 text-xs">
           <span>
-            <span className="text-muted-foreground md:hidden">Atk </span>
-            <span className="font-mono md:text-sm">{w.attack}</span>
+            <span className="text-muted-foreground">Atk </span>
+            <span className="font-mono">{w.attack}</span>
           </span>
           <span>
-            <span className="text-muted-foreground md:hidden">True </span>
-            <span className="font-mono md:text-sm">{trueValue === null ? '-' : trueValue}</span>
+            <span className="text-muted-foreground">True </span>
+            <span className="font-mono">{trueValue === null ? '-' : trueValue}</span>
           </span>
-          {notes && <NotesButton weaponName={w.name} notes={notes} rows={horn} className="inline-flex md:hidden" />}
+          {notes && <NotesButton weaponName={w.name} notes={notes} rows={horn} />}
           <span title={double ? DOUBLE_TITLE : undefined}>
-            <span className="text-muted-foreground md:hidden">Aff </span>
-            <span className="font-mono md:text-sm">{formatAffinity(w)}</span>
+            <span className="text-muted-foreground">Aff </span>
+            <span className="font-mono">{formatAffinity(w)}</span>
           </span>
           <span className="flex flex-wrap gap-x-2">
             {elements.length === 0 ? (
@@ -207,21 +201,6 @@ export function WeaponRow({
         </div>
       </div>
     </li>
-  )
-}
-
-/** Column titles of the weapon list; hidden below md, where each row labels its own stats. */
-export function WeaponHeader({ notes = false }: { notes?: boolean }) {
-  return (
-    <div className={cn(notes ? COLS_HORN : COLS, 'hidden border-y px-4 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground')}>
-      <span className="pl-7">Name</span>
-      {notes && <span>Notes</span>}
-      <span>Attack</span>
-      <span>True</span>
-      <span>Affinity</span>
-      <span>Element</span>
-      <span>Slots</span>
-    </div>
   )
 }
 
@@ -419,8 +398,7 @@ function ClassList({
               ? `${matchCount} ${matchCount === 1 ? 'horn plays' : 'horns play'} this effect`
               : `${rows.length} ${rows.length === 1 ? 'weapon' : 'weapons'}`}
       </p>
-      <WeaponHeader notes={cls === 'Hunting Horn'} />
-      <ul id={`${base}-tree`} role="tree" aria-label={`${cls} weapons`} className="min-h-0 flex-1 overflow-y-auto border-t md:border-t-0">
+      <ul id={`${base}-tree`} role="tree" aria-label={`${cls} weapons`} className="min-h-0 flex-1 overflow-y-auto border-t">
         {rows.map((r, i) => (
           <WeaponRow
             key={r.weapon.id}
@@ -479,7 +457,7 @@ export function WeaponPicker({
       fallbackFocus='[data-trigger="weapon"]'
       title="Choose a weapon"
       description="Pick a weapon class, then a weapon. Escape goes back one step."
-      className={cls === 'Hunting Horn' ? '[--modal-max:56rem]' : '[--modal-max:48rem]'}
+      className="[--modal-max:48rem]"
     >
       {cls === null ? (
         <ClassStep hunter={hunter} counts={counts} onClass={setCls} onCustom={onPickCustom} />

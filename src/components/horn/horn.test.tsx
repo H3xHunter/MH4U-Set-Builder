@@ -93,9 +93,9 @@ describe('the notes button and the rows', () => {
     expect(h).toContain('type="button"')
   })
 
-  it('a horn row in the picker renders its notes (wide and narrow copies); a non-horn row renders none', () => {
+  it('a horn row in the picker renders its notes once, on the stats line; a non-horn row renders none', () => {
     const h = pickerRow(pbr)
-    expect(h.match(/aria-label="Notes Purple, Blue, Red: show songs"/g)).toHaveLength(2) // the Notes column (md and up) and the narrow line
+    expect(h.match(/aria-label="Notes Purple, Blue, Red: show songs"/g)).toHaveLength(1)
     expect(pickerRow(weapon(5014))).not.toContain('show songs') // Great Sword
   })
 
@@ -103,9 +103,9 @@ describe('the notes button and the rows', () => {
     expect(pickerRow(pbr)).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s)
   })
 
-  it('the markup added to a horn row has no style attribute', () => {
-    const notes = pickerRow(pbr).match(/<span class="inline-flex(?: md:hidden)?"[^>]*><button[^>]*aria-label="Notes.*?<\/span><\/button>/gs) ?? []
-    expect(notes).toHaveLength(2)
-    for (const n of notes) expect(n).not.toMatch(/style=/)
+  it('the notes button markup has no style attribute', () => {
+    const notes = pickerRow(pbr).match(/<span class="inline-flex"[^>]*><button[^>]*aria-label="Notes.*?<\/span><\/button>/gs) ?? []
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).not.toMatch(/style=/)
   })
 })
