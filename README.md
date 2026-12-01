@@ -80,3 +80,4 @@ The output format is documented in [docs/data-format.md](docs/data-format.md).
 - All data is validated at load time, and stored charms are treated as untrusted input.
 - Nothing from the data or from the user is ever inserted into the page as HTML.
 - Runtime dependencies are kept minimal and pinned to exact versions. A strict Content Security Policy is applied at build time.
+- `package.json` pins `cross-spawn` to 7.1.2 with an exact `overrides` entry because of GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f (Windows only; dev-only, reached through ESLint, not part of the built site). Remove the override once ESLint's own `cross-spawn` range requires 7.1.2 or later.
