@@ -176,8 +176,8 @@ describe('BuffsCard', () => {
 
   it('Hunting Horn: songs in both sections, with the horn notes; attack-only and defense-only songs go to their own section', () => {
     const t = buffs(state(2))
-    expect(t).toContain('Songs (6/6) Attack Boost (S) Attack Boost (L) Attack & Defense Boost (S) Health Rec (S) & Affinity Boost Elemental Attack Boost Status Attack Boost Notes: TST')
-    expect(t).toContain('Songs (3/3) Defense Boost (S) Defense Boost (L) Attack & Defense Boost (S) Notes: TST')
+    expect(t).toContain('Songs (6/6) Attack Boost (S) Attack Boost (L) Attack & Defense Boost (S) Health Rec (S) & Affinity Boost Elemental Attack Boost Status Attack Boost Notes T S T')
+    expect(t).toContain('Songs (3/3) Defense Boost (S) Defense Boost (L) Attack & Defense Boost (S) Notes T S T')
     expect(t).not.toContain('not yet limited')
     expect(pressed(state(2)).map((p) => p[0])).toEqual([
       'Powercharm', 'Powertalon', 'Attack Boost (S)', 'Attack Boost (L)', 'Attack & Defense Boost (S)', 'Health Rec (S) & Affinity Boost', 'Elemental Attack Boost', 'Status Attack Boost',
@@ -189,7 +189,7 @@ describe('BuffsCard', () => {
     const d = state(12, null, INITIAL_CONTROLS, REAL_HORN)
     expect(pressed(d).map((p) => p[0])).toEqual(['Powercharm', 'Powertalon', 'Attack Boost (L)', 'Armorcharm', 'Armortalon', 'Defense Boost (L)'])
     const t = buffs(d)
-    expect(t).toContain('Notes: PBR')
+    expect(t).toContain('Notes P B R')
     expect(t).not.toContain('No damage or defense songs')
   })
 

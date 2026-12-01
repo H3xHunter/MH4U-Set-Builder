@@ -17,7 +17,7 @@ No download, no account, no install. Everything runs in your browser.
 - Defense, damage reduction and elemental resistances, with a normal/max armor level toggle
 - Materials for your armor and weapon, and where each material comes from
 - Torso Up handled correctly
-- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs (the ones the equipped horn's notes can play), consumables you add from a selector (drugs, seeds, pills, meal bonuses) and kinsect combinations, and a true raw column in the weapon picker
+- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs (the ones the equipped horn's notes can play), consumables you add from a selector (drugs, seeds, pills, meal bonuses) and kinsect combinations, a true raw column in the weapon picker, and for Hunting Horns the notes as colored circles, a card with all the songs of a horn, and a picker filter for horns that play a song effect
 - Defense buffs (Defense skill, Adrenaline, Wrath Awoken, Iron Wall, Iron Skin (immunity to Defense Down), Fortify, Armorskin and meal bonuses, Armorcharm and Armortalon, horn songs, kinsect) that change the defense total and damage reduction
 - Planned: gunner damage and saving your buff choices
 

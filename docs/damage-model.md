@@ -175,6 +175,35 @@ Source of every number: **in-game.** Resistances are not touched by any of these
 - Armorcharm and Armortalon are on by default, so the default total is 30 above armor plus weapon bonus. An empty build still
   shows "-".
 
+## Horn notes, the song card and the song filter
+
+Display and picker logic only: no damage number and no song buff changes. The code is `src/lib/hornNotes.ts` (pure functions),
+`src/components/horn/` (the circles and the song card) and `WeaponPicker.tsx`.
+
+- **Notes:** a horn's notes code ("PBR") is drawn as colored circles with the letter inside: W white, P purple, R red, O orange,
+  Y yellow, G green, B blue, C cyan. One CSS token per note in `index.css` (`--note-w` and so on) and one dark ink token
+  (`--note-ink`). The accessible label spells the colors ("Purple, Blue, Red"); color is never the only carrier. An unexpected
+  letter gets a neutral circle with the letter. Contrast of the ink on each circle: W 17.64, P 5.15, R 4.94, O 7.88, Y 11.51,
+  G 7.81, B 6.05, C 9.19 (all at least 4.5:1).
+- **Where:** on every Hunting Horn row of the weapon picker (next to the name at md width and up; on the row's second line after
+  "True" below md) and in the Buffs card Songs group, in place of the old "Notes: XYZ" text. The "No damage or defense songs for
+  this horn" message is unchanged.
+- **Song card:** the notes are a button of their own. It opens a compact centered native `<dialog>` (`showModal()`, 28rem max
+  width, scrolls inside) that closes with Esc, a backdrop click or the close button; the browser returns focus to the button.
+  Esc does not reach the weapon picker behind it. The title is the horn's name and its notes. The body lists every row of
+  `horn.json` for that notes code: the song's own note sequence, effect 1, effect 2 (only when the data has one; "N/A" is
+  not shown), and "Duration" and "Extension" exactly as the data gives them (for example "90(120)" and "+60(+90)"; the data
+  does not say what the parenthesis means or the unit, so none is claimed). The open state is session-only.
+- **Counted marks:** a row whose effect 1 is a key of `SONG_BUFF_BY_EFFECT` shows "Counted in damage", "Counted in defense", or
+  "Counted in damage and defense" (the buff has effects in both areas, as "Attack & Defense Boost (S)" does). The area comes from
+  the registry (`buffAreas`). All other rows are information only. **Source: assumption** for the wording of the combined mark.
+- **Filter:** in the Hunting Horn class view, a native select "Plays song effect" ("Any song" by default) lists every distinct
+  effect name of `horn.json` (effect 1 and effect 2, exact strings, sorted; the placeholder "N/A" is not an effect). A horn
+  matches when any row for its notes code has that name in either column. The upgrade tree is kept: matching horns and all
+  their ancestors up to the root are shown, everything else is hidden, and ancestors that do not match are muted. While the
+  filter is on the tree is shown unfolded (like a name search), and it combines with the name search and "Final forms only".
+  If nothing matches the list says "No horns play this effect". The filter is session-only and not part of the saved build.
+
 ## Consumables
 
 **Source of every value: in-game.** A consumable is a registry entry with `consumable` (the selector's optgroup label) and a toggle

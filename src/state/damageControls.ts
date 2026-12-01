@@ -101,6 +101,8 @@ export function computeDamage(d: DerivedBuild, trees: readonly SkillTree[], cont
     defense: deriveDefense(d, toggles, horn),
     groups: listToggles(weapon, totals, undefined, trees, horn),
     toggles,
+    /** The horn.json rows, for the song card of the equipped horn's notes. */
+    horn,
     kinsect: activeKinsect(weapon, totals, toggles),
     sharpnessColor: color,
     controls: stale ? clearSharpness(controls) : controls,

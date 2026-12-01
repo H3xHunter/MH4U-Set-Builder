@@ -48,7 +48,9 @@ describe('weapon picker: True column', () => {
 
   it.each(CASES)('%s %i: the narrow line carries a visible "True" label and the value', (_cls, id, attack, expected) => {
     const t = text(row(real(id)))
-    expect(t).toContain(`Atk ${attack} True ${expected} Aff`)
+    // A horn shows its notes between True and Affinity.
+    expect(t).toContain(`Atk ${attack} True ${expected}`)
+    expect(t).toContain('Aff')
   })
 
   it('an unknown class shows a dash instead of a number', () => {

@@ -1,14 +1,16 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import { GameIcon } from '@/components/GameIcon'
+import { NotesButton } from '@/components/horn/SongCard'
 import { RarityBadge } from '@/components/equipment/parts'
 import { displayHeading } from '@/components/layout/Section'
 import type { PlayStyle } from '@/components/layout/Segmented'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/Modal'
-import type { GameData, Weapon } from '@/data/types'
+import type { GameData, HornSong, Weapon } from '@/data/types'
 import { trueRaw } from '@/lib/damage'
+import { distinctEffects, effectsByNotes, visibleWithAncestors } from '@/lib/hornNotes'
 import { rarityTextColor } from '@/lib/rarity'
 import { cn } from '@/lib/utils'
 import { BLADEMASTER_CLASSES, GUNNER_CLASSES, hunterTypeOfClass, type WeaponClass, WEAPON_CLASSES } from '@/lib/weaponClass'
@@ -23,10 +25,13 @@ import {
   type VisibleRow,
 } from '@/lib/weaponTree'
 import type { WeaponSelection } from '@/state/build'
-import { keyHint } from './pickerStyles'
+import { keyHint, selectClass } from './pickerStyles'
 
 const DOUBLE_TITLE = 'Two possible values. Damage uses their average.'
+const NO_FOLDS: ReadonlySet<number> = new Set()
 const COLS = 'md:grid md:grid-cols-[minmax(0,1fr)_56px_56px_120px_150px_64px] md:items-center md:gap-3'
+/** Hunting Horn lists have a Notes column of their own, so the circles never crowd a deep tree name. */
+const COLS_HORN = 'md:grid md:grid-cols-[minmax(0,1fr)_76px_56px_56px_120px_150px_64px] md:items-center md:gap-3'
 const knownClass = (c: string): c is WeaponClass => (WEAPON_CLASSES as readonly string[]).includes(c)
 const hunterName = (h: PlayStyle) => (h === 'blade' ? 'Blademaster' : 'Gunner')
 
@@ -116,6 +121,8 @@ export function WeaponRow({
   foldable,
   onPick,
   onToggle,
+  horn = [],
+  muted = false,
 }: {
   row: VisibleRow
   id: string
@@ -123,8 +130,13 @@ export function WeaponRow({
   foldable: boolean
   onPick: (w: Weapon) => void
   onToggle: (id: number) => void
+  /** The rows of horn.json, for the song card of a Hunting Horn's notes. */
+  horn?: readonly HornSong[]
+  /** Shown only as the path to a match of the song filter. */
+  muted?: boolean
 }) {
   const w = row.weapon
+  const notes = w.class === 'Hunting Horn' ? w.hornNotes : null
   const double = isDoubleAffinity(w)
   const elements = elementParts(w)
   const trueValue = trueRaw(w) // attack / class multiplier, an exact integer in the data; null for an unknown class
@@ -135,10 +147,10 @@ export function WeaponRow({
       aria-level={row.depth + 1}
       aria-expanded={row.hasChildren && foldable ? row.expanded : undefined}
       aria-selected={active}
-      className={cn('cursor-pointer border-b px-4 py-2', active ? 'bg-row-hover' : 'hover:bg-row-hover/60', row.context && 'opacity-50')}
+      className={cn('cursor-pointer border-b px-4 py-2', active ? 'bg-row-hover' : 'hover:bg-row-hover/60', (row.context || muted) && 'opacity-50')}
       onClick={() => onPick(w)}
     >
-      <div className={COLS}>
+      <div className={w.class === 'Hunting Horn' ? COLS_HORN : COLS}>
         <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: row.depth * 16 }}>
           {row.hasChildren && foldable ? (
             <button
@@ -162,6 +174,9 @@ export function WeaponRow({
           <RarityBadge rarity={w.rarity} />
           {w.final && <span className="rounded border border-primary/50 px-1 text-[10px] leading-4 text-primary">FINAL</span>}
         </div>
+        {w.class === 'Hunting Horn' && (
+          <div className="hidden md:block">{notes && <NotesButton weaponName={w.name} notes={notes} rows={horn} />}</div>
+        )}
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-7 text-xs md:contents md:pl-0">
           <span>
             <span className="text-muted-foreground md:hidden">Atk </span>
@@ -171,6 +186,7 @@ export function WeaponRow({
             <span className="text-muted-foreground md:hidden">True </span>
             <span className="font-mono md:text-sm">{trueValue === null ? '-' : trueValue}</span>
           </span>
+          {notes && <NotesButton weaponName={w.name} notes={notes} rows={horn} className="inline-flex md:hidden" />}
           <span title={double ? DOUBLE_TITLE : undefined}>
             <span className="text-muted-foreground md:hidden">Aff </span>
             <span className="font-mono md:text-sm">{formatAffinity(w)}</span>
@@ -195,10 +211,11 @@ export function WeaponRow({
 }
 
 /** Column titles of the weapon list; hidden below md, where each row labels its own stats. */
-export function WeaponHeader() {
+export function WeaponHeader({ notes = false }: { notes?: boolean }) {
   return (
-    <div className={cn(COLS, 'hidden border-y px-4 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground')}>
+    <div className={cn(notes ? COLS_HORN : COLS, 'hidden border-y px-4 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground')}>
       <span className="pl-7">Name</span>
+      {notes && <span>Notes</span>}
       <span>Attack</span>
       <span>True</span>
       <span>Affinity</span>
@@ -214,6 +231,7 @@ function ClassList({
   allById,
   equippedId,
   hunter,
+  horn,
   onBack,
   onPick,
 }: {
@@ -222,17 +240,36 @@ function ClassList({
   allById: ReadonlyMap<number, Weapon>
   equippedId: number | null
   hunter: PlayStyle
+  horn: readonly HornSong[]
   onBack: () => void
   onPick: (w: Weapon) => void
 }) {
   const base = useId()
   const optionId = (id: number) => `${base}-w${id}`
-  const tree = useMemo(() => {
+  const fullTree = useMemo(() => {
     const t = buildWeaponTree(weapons, allById)
     return t.hasCycle ? flatTree(weapons, t.issues) : t
   }, [weapons, allById])
+  // Hunting Horn only: keep the horns that play the chosen effect and their ancestors; the rest of the tree is hidden.
+  const effects = useMemo(() => (cls === 'Hunting Horn' ? { list: distinctEffects(horn), byNotes: effectsByNotes(horn) } : null), [cls, horn])
+  const [effect, setEffect] = useState('')
+  const effectFilter = effects !== null && effect !== ''
+  const { tree, ancestorOnly } = useMemo(() => {
+    if (!effectFilter || !effects) return { tree: fullTree, ancestorOnly: new Set<number>() }
+    const { visible, ancestorOnly } = visibleWithAncestors(
+      fullTree.rows.map((r) => ({ id: r.weapon.id, parentId: r.parentId })),
+      (id) => {
+        const notes = allById.get(id)?.hornNotes
+        return !!notes && !!effects.byNotes.get(notes)?.has(effect)
+      },
+    )
+    const rows = fullTree.rows.filter((r) => visible.has(r.weapon.id))
+    const parents = new Set(rows.map((r) => r.parentId))
+    return { tree: { ...fullTree, rows: rows.map((r) => ({ ...r, hasChildren: parents.has(r.weapon.id) })) }, ancestorOnly }
+  }, [fullTree, effectFilter, effects, effect, allById])
   const broken = tree.issues.some((i) => i.kind === 'cycle')
   const hasFinal = useMemo(() => hasFinalForms(weapons), [weapons])
+  const matchCount = tree.rows.length - ancestorOnly.size
 
   const [query, setQuery] = useState('')
   const [finalOnly, setFinalOnly] = useState(false)
@@ -244,8 +281,8 @@ function ClassList({
   })
   const [activeId, setActiveId] = useState<number | null>(equippedId)
 
-  const rows = useMemo(() => visibleRows(tree, { collapsed, query, finalOnly: finalOnly && hasFinal }), [tree, collapsed, query, finalOnly, hasFinal])
-  const foldable = query.trim() === '' && !(finalOnly && hasFinal)
+  const rows = useMemo(() => visibleRows(tree, { collapsed: effectFilter ? NO_FOLDS : collapsed, query, finalOnly: finalOnly && hasFinal }), [tree, collapsed, query, finalOnly, hasFinal, effectFilter])
+  const foldable = query.trim() === '' && !(finalOnly && hasFinal) && !effectFilter
   const found = rows.findIndex((r) => r.weapon.id === activeId)
   const active = found >= 0 ? found : rows.length > 0 ? 0 : -1
   const activeWeapon = active >= 0 ? rows[active].weapon : null
@@ -346,6 +383,16 @@ function ClassList({
               No final-form data for this class
             </span>
           )}
+          {effects && (
+            <select aria-label="Plays song effect" value={effect} onChange={(e) => setEffect(e.target.value)} className={cn(selectClass, 'w-auto max-w-full')}>
+              <option value="">Any song</option>
+              {effects.list.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
           {foldable && !broken && (
             <span className="ml-auto flex gap-1">
               <Button variant="outline" size="sm" onClick={() => setCollapsed(new Set())}>
@@ -364,14 +411,28 @@ function ClassList({
         )}
       </div>
       <p className="px-4 py-2 text-xs text-muted-foreground" aria-live="polite">
-        {q !== ''
-          ? `${rows.filter((r) => !r.context).length} matches for '${q}'`
-          : `${rows.length} ${rows.length === 1 ? 'weapon' : 'weapons'}`}
+        {effectFilter && rows.length === 0
+          ? 'No horns play this effect'
+          : q !== ''
+            ? `${rows.filter((r) => !r.context).length} matches for '${q}'`
+            : effectFilter
+              ? `${matchCount} ${matchCount === 1 ? 'horn plays' : 'horns play'} this effect`
+              : `${rows.length} ${rows.length === 1 ? 'weapon' : 'weapons'}`}
       </p>
-      <WeaponHeader />
+      <WeaponHeader notes={cls === 'Hunting Horn'} />
       <ul id={`${base}-tree`} role="tree" aria-label={`${cls} weapons`} className="min-h-0 flex-1 overflow-y-auto border-t md:border-t-0">
         {rows.map((r, i) => (
-          <WeaponRow key={r.weapon.id} row={r} id={optionId(r.weapon.id)} active={i === active} foldable={foldable} onPick={onPick} onToggle={toggle} />
+          <WeaponRow
+            key={r.weapon.id}
+            row={r}
+            id={optionId(r.weapon.id)}
+            active={i === active}
+            foldable={foldable}
+            onPick={onPick}
+            onToggle={toggle}
+            horn={horn}
+            muted={ancestorOnly.has(r.weapon.id)}
+          />
         ))}
       </ul>
       <p className={cn(keyHint, 'hidden min-h-9 md:block')} aria-live="polite">
@@ -418,7 +479,7 @@ export function WeaponPicker({
       fallbackFocus='[data-trigger="weapon"]'
       title="Choose a weapon"
       description="Pick a weapon class, then a weapon. Escape goes back one step."
-      className="[--modal-max:48rem]"
+      className={cls === 'Hunting Horn' ? '[--modal-max:56rem]' : '[--modal-max:48rem]'}
     >
       {cls === null ? (
         <ClassStep hunter={hunter} counts={counts} onClass={setCls} onCustom={onPickCustom} />
@@ -430,6 +491,7 @@ export function WeaponPicker({
           allById={byId}
           equippedId={equipped && equipped.class === cls ? equipped.id : null}
           hunter={hunter}
+          horn={data.horn}
           onBack={() => setCls(null)}
           onPick={onPickWeapon}
         />
