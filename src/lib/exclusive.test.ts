@@ -22,7 +22,7 @@ const FLEET = 'skill:fleet-feet'
 const LP = 'skill:latent-power'
 
 describe('registry: the exclusive set (group J)', () => {
-  it('the four members, and only they, carry the same set id; their tiers are the owner values', () => {
+  it('the four members, and only they, carry the same set id; their tiers are the in-game values', () => {
     const members = BUFFS.filter((b) => b.exclusiveSet)
     expect(members.map((b) => b.id)).toEqual([CH, PEAK, FLEET, LP])
     expect(new Set(members.map((b) => b.exclusiveSet)).size).toBe(1)
@@ -35,7 +35,7 @@ describe('registry: the exclusive set (group J)', () => {
     expect(val(FLEET, 'rawFlat')).toEqual({ 10: 20 })
   })
 
-  it('Rinforzato is the fixture the owner described: true raw 240, affinity 0', () => {
+  it('Rinforzato is the expected fixture: true raw 240, affinity 0', () => {
     expect(horn).toMatchObject({ attack: 1248, affinity: 0 })
     expect(run({}, []).efrTrue).toBeCloseTo(240 * 1.32, 9)
   })

@@ -13,7 +13,7 @@ const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, 
 const def = (skills: SkillTotals, on: string[], base = 700) => calculateDefense({ base, weaponClass: 'Great Sword', skills, toggles: only(...on) })
 const buff = (id: string) => BUFFS.find((b) => b.id === id) as Buff
 
-describe('skill trees are the ones the owner named (checked by name)', () => {
+describe('skill trees are the expected ones (checked by name)', () => {
   it('Fury 5 Wrath Awoken, Resilience 9 Iron Wall, Def Lock 62 Iron Skin, Defense 32', () => {
     const tier = (tree: number) => data.skills.find((t) => t.id === tree)?.tiers.map((t) => t.name)
     expect(data.skills.find((t) => t.id === 5)?.name).toBe('Fury')
@@ -160,7 +160,7 @@ describe('Status Attack Boost song: +13%, a final multiplier on status instances
     expect(run({}, ['song:status'], e).instances[0].effectiveShown).toBeCloseTo(470 * 1.125, 9)
   })
 
-  it('the song has the owner value and its own group', () => {
+  it('the song has the in-game value and its own group', () => {
     const eff = buff('song:status').effects[0]
     expect(eff).toMatchObject({ type: 'songStatus', group: 'song:status', value: 13 })
     expect(buff('song:status').hornEffect).toBe('Status Attack Boost')

@@ -1,7 +1,7 @@
 /*
  * Class and sharpness numbers of the damage model. Buff values live in buffRegistry.ts.
- * SOURCE: every number in this file comes from the project owner's in-game knowledge of MH4U (see
- * docs/damage-model.md), NOT from the database. Do not "correct" a value here without the owner.
+ * SOURCE (provenance tags: db, in-game, community, assumption): every number in this file is `in-game` (known from playing
+ * MH4U; see docs/damage-model.md), NOT from the database. Do not "correct" a value here without confirming it.
  */
 
 /** Displayed attack = true raw * multiplier, keyed by the exact `class` strings of weapons.json. */

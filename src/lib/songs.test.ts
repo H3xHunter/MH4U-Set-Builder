@@ -18,7 +18,7 @@ const songsOf = (notes: string): string[] => {
   return (listToggles(w, {}, BUFFS, [], data.horn).find((g) => g.source === 'song')?.buffs ?? []).map((b) => b.id).sort()
 }
 
-// The owner's table: which supported songs each of the 25 note codes can play (everything else is ignored).
+// The in-game table: which supported songs each of the 25 note codes can play (everything else is ignored).
 const EXPECTED: Record<string, string[]> = {
   PBR: ['song:attack-l', 'song:defense-l'],
   PBY: ['song:defense-l'],
@@ -152,7 +152,7 @@ describe('song arithmetic (explicit toggles, items off)', () => {
     expect(dmg(e, ['song:element']).instances[0].effectiveShown).toBeCloseTo(470 * 1.2 * 1.125, 9)
   })
 
-  it('the song entries have the owner values', () => {
+  it('the song entries have the in-game values', () => {
     const v = (id: string, type: string) => BUFFS.find((b) => b.id === id)?.effects.find((e) => e.type === type)?.value
     expect([v('song:attack-s', 'songRaw'), v('song:attack-l', 'songRaw'), v('song:defense-s', 'songDefense'), v('song:defense-l', 'songDefense')]).toEqual([15, 20, 15, 20])
     expect([v('song:attack-defense-s', 'songRaw'), v('song:attack-defense-s', 'songDefense'), v('song:element', 'songElement'), v('song:affinity', 'affinityAdd')]).toEqual([15, 15, 20, 20])

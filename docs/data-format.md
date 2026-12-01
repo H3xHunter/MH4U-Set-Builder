@@ -14,8 +14,7 @@ General rules
   two tiers with the same points, and the other checks described in each section.
 - The app validates every file when it loads (`src/data/validate.ts`) and refuses data that breaks these rules
   (missing or mistyped fields, dangling or duplicate ids).
-- "Meaning unverified" below means the value is passed through from the source and the owner has not confirmed
-  what it means in the game.
+- "Meaning unverified" below means the value is passed through from the source and its in-game meaning has not been confirmed.
 
 ## meta.json
 `dataVersion` (int, 1; the loader refuses any other version and saved charms are rejected when their version differs,
@@ -58,7 +57,7 @@ awaken, defenseBonus, sharpness, slots, hornNotes, creationCost, upgradeCost, ma
 - `parentId`: previous weapon in the upgrade tree, or null (the source uses 0 for "none"; ids start at 1).
 - `final`: boolean. `attack`: integer. `maxAttack`: number | null (null for all weapons in the current data). Both as stored; whether they equal in-game displayed attack is unverified.
 - `affinity`: integer, or null when `affinityOptions` is set. Plain integer text -> that integer. Blank in the source is
-  treated as 0 (owner-confirmed rule). Any other text makes the conversion fail.
+  treated as 0 (an `in-game` rule). Any other text makes the conversion fail.
 - `affinityOptions`: null, or `[a, b]` (in source order) when the source text is two integers such as "-45/20". The
   weapon randomly applies one of these values (Chaotic Gore Magala weapons, quests, items). The probability and the trigger are
   unknown; consumers must not average them without a documented rule. Text that is not exactly two integers fails the
@@ -130,7 +129,7 @@ Only items used as armor or weapon recipe materials (every non-weapon item refer
     trade; it refers to `quests.json` (kind `quest`) or is null. How this was confirmed: the data pattern (where
     exactly one side of a trade has a source outside the Wyporium, it is always the `item_in_id` side: 119 of the 128
     trades, no exceptions; the id ranges of the two columns never overlap; the other 9 trades have other sources on
-    both sides and use the same column) plus Hex's in-game check of trade 1 (hand in G.Jaggi Claw, receive Arzuros
+    both sides and use the same column) plus an `in-game` check of trade 1 (hand in G.Jaggi Claw, receive Arzuros
     Shell). It is applied to every trade. **Quantities are not in the data**; nothing may claim 1:1 or any amount. A
     material is a Wyporium source only for the trades where it is `itemInId`. The real-data tests assert that no two
     trades are identical and no trade appears reversed.

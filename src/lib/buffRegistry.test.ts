@@ -86,7 +86,7 @@ describe('registry integrity', () => {
     })
   })
 
-  it('the skills the registry names are the ones the owner meant', () => {
+  it('the skills the registry names are the intended ones', () => {
     const name = (id: string) => trees.get(BUFFS.find((b) => b.id === id)?.skill?.tree ?? -1)?.name
     expect(
       ['skill:attack', 'skill:edgemaster', 'skill:challenger', 'skill:expert', 'skill:brutality', 'skill:elemental', 'skill:amplify', 'skill:arcana', 'skill:awaken', 'skill:handicraft', 'skill:tenderizer', 'skill:status'].map(name),

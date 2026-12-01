@@ -183,7 +183,7 @@ describe('registry: defense entries against the skills data', () => {
     expect(trees.get(139)?.tiers.map((t) => [t.points, t.name])).toEqual([[10, 'Pro Dirty Fencer']])
   })
 
-  it('the defense items and song entries have the owner values', () => {
+  it('the defense items and song entries have the in-game values', () => {
     const effect = (id: string, type: string) => BUFFS.find((b) => b.id === id)?.effects.find((e) => e.type === type)?.value
     expect(effect('item:armorcharm', 'defenseFlat')).toBe(12)
     expect(effect('item:armortalon', 'defenseFlat')).toBe(18)

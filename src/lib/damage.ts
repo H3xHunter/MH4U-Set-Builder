@@ -6,7 +6,7 @@ import { hunterTypeOfClass } from './weaponClass'
 
 /*
  * Effective raw (EFR) and effective element/status of a build. Pure; no React, no storage.
- * The numbers live in buffRegistry.ts and damageTables.ts (the owner's); this file only collects the active effects,
+ * The numbers live in buffRegistry.ts and damageTables.ts (in-game values); this file only collects the active effects,
  * groups them and combines them by type. The order in words: raw percent, then raw flat, then the song multiplier,
  * sharpness and crit; affinity adds up on its own; each element instance takes its percent, multiplier and flat, then
  * the song and sharpness multipliers; a status instance takes its status percent and the status song; Elemental Crit and Status Crit are the

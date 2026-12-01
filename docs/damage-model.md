@@ -4,7 +4,9 @@ Effective raw (EFR), effective element and effective status of a build. They dep
 values or monster hitzones. Code: `src/lib/damage.ts` (formula), `src/lib/buffRegistry.ts` (every buff),
 `src/lib/damageTables.ts` (class and sharpness numbers), `src/state/damage.ts` (adapter).
 
-**Source of every number and formula here: the project owner, from MH4U in-game knowledge. Not from the database.**
+**Source of every number and formula here: `in-game` (MH4U in-game knowledge), not the database.** Provenance tags used in this
+file and in the code comments: `db` (taken from the MH4U database), `in-game` (known from playing, not verifiable from the game
+files), `community` (from a community-maintained list), `assumption` (a modeling choice, not a confirmed game fact).
 The only values read from the data are the weapon's own fields (`attack`, `affinity`, `affinityOptions`, `element`,
 `element2`, `awaken`, `sharpness`, `class`) and the skill point totals of the build.
 
@@ -118,8 +120,8 @@ no longer has it (Handicraft switched off).
   Adrenaline +2 (tree 46, 15 points) +30% in group "low-health"; Fortify (tree 96) fainted once +10% / twice +20% and Pro Dirty
   Fencer (tree 139) 1 death +10% / 2 deaths +21%, all in group "death-count" (best wins). All toggles default off.
   Wrath Awoken (tree 5, 10 points) +30% in the same "low-health" group (best wins with Adrenaline +2), default off,
-  "health below 40%". **Source: the owner.** Its defense side is in the Defense section.
-- Draw and full-health raw skills (**source: the owner**):
+  "health below 40%". **Source: in-game.** Its defense side is in the Defense section.
+- Draw and full-health raw skills (**source: in-game**):
   - Punishing Draw (tree 21, 10 points) and Sheath Control (tree 8 "Readiness", 10 points): `rawFlat` +5 each, one group
     "draw-flat" (best wins, so +5 together). Default off, "unsheathe attack". Both exist in the data.
   - Peak Performance (tree 55, 10 points) and Fleet Feet (tree 13, 10 points): `rawFlat` +20 each, one group "full-health"
@@ -127,7 +129,7 @@ no longer has it (Handicraft switched off).
 
 ## Defense
 
-Source of every number: **the owner, MH4U in-game.** Resistances are not touched by any of these buffs.
+Source of every number: **in-game.** Resistances are not touched by any of these buffs.
 
 - `base = armor defense + weapon defense bonus`
 - `pre = base * product(defensePercent groups) + sum(defenseFlat groups)`
@@ -140,13 +142,13 @@ Source of every number: **the owner, MH4U in-game.** Resistances are not touched
     default off, "health below 40%". The -10 tier (Worrywart) is not an inverse and is not modeled.
   - Wrath Awoken (tree 5, 10 points): flat +45 in the same group as Adrenaline's defense ("low-health"; best wins across them, so
     Wrath with Adrenaline +1 or +2 gives +45, not a sum). One shared buff in both sections, with its own toggle (default off,
-    "health below 40%"). **Source: the owner.**
+    "health below 40%"). **Source: in-game.**
   - Iron Wall (tree 9 "Resilience", 10 points): flat +20 in the Defense skill's positive group (best wins with Defense Up),
     plus immunity to Defense Down. Iron Skin (tree 62 "Def Lock", 10 points): the immunity only, no number of its own. Both
-    toggles default on and show in the Defense section. **Source: the owner.**
+    toggles default on and show in the Defense section. **Source: in-game.**
   - **Immunity to Defense Down** is the flag `defenseDownImmunity`: while a skill with it is on, every negative `defenseFlat`
     and `defensePercent` value is ignored (today only the Defense skill's negative tiers exist). Positive tiers and all other
-    effects stay. The owner said "in that group"; ignoring negatives of any group is the same today and is an assumption.
+    effects stay. It was given as "in that group"; ignoring negatives of any group is the same today and is an assumption.
     A build with only Iron Skin does not show a defense number by itself (it has no number).
   - Fortify (tree 96, 10 points): two bullets, default off. Fainted once: raw +10%, defense +15%. Fainted twice: raw +20%,
     defense +30%. Both on: the stronger one in each group.
@@ -161,7 +163,7 @@ Source of every number: **the owner, MH4U in-game.** Resistances are not touched
 
 ## Consumables
 
-**Source of every value: the owner.** A consumable is a registry entry with `consumable` (the selector's optgroup label) and a toggle
+**Source of every value: in-game.** A consumable is a registry entry with `consumable` (the selector's optgroup label) and a toggle
 that defaults to off. It is not one of the always-present chips: the player adds it from the "Add item" selector in the Attack
 or Defense section (the selector lists only that section's items that are not added yet). Adding sets its toggle on and shows
 a chip with a remove button; removing deletes the chip and its toggle. The added list is session-only controls state (not
@@ -180,7 +182,7 @@ the added chips. `calculateDamage` and `calculateDefense` only look at the toggl
 | Adamant Pill | `defensePercent` +30% | `adamant` (mixed) |
 
 Best wins inside each group; the groups add (flat) or multiply (percent) with each other and with the Defense skill group, Iron
-Wall, Powercharm, Powertalon, Armorcharm and Armortalon. **Assumption (the owner's): the Armorskins and the meal Defense Ups share
+Wall, Powercharm, Powertalon, Armorcharm and Armortalon. **Assumption: the Armorskins and the meal Defense Ups share
 one group.** The meal entries are labeled "(meal)" so they are not confused with the Attack and Defense skills. The names are the
 database names (items 16 Demondrug, 17 Mega Demondrug, 18 Might Pill, 19 Armorskin, 20 Mega Armorskin, 21 Adamant Pill, 193 Might
 Seed, 194 Adamant Seed); `items.json` only ships Armorskin, so the names live in the registry. Adamant: with base 700 the Seed gives
@@ -191,7 +193,7 @@ Defender and the like).
 
 ## Horn songs
 
-**Source of every value: the owner. Encore is always assumed.** Which songs exist comes from the data: `horn.json` (the
+**Source of every value: in-game. Encore is always assumed (an `assumption`).** Which songs exist comes from the data: `horn.json` (the
 `horn_melodies` table, 143 rows) has rows `notes, song, effect1, effect2, duration, extension`. A horn can play every row
 whose `notes` equal its own `hornNotes` code (25 codes are in use).
 
@@ -216,7 +218,7 @@ Inside a group the best wins (S and L do not stack; Attack & Defense (S) compete
 - **Ignored effects** (not modeled): every other `effect1` (health, recovery, resistances, wind pressure, stamina, hearing,
   Psychic, Sonic Waves and so on) and Divine Protection (chance-based, so it is intentionally not modeled). Codes whose only
   songs are ignored (PCG, WCG, WYG) get none; POC has the Status Attack Boost song.
-- Status Attack Boost: +13% at encore is **the owner's value; the multiplier order is an assumption**:
+- Status Attack Boost: +13% at encore is **the +13% is `in-game`; the multiplier order is an `assumption`**:
   `effective status = shown * statusPercent * (1 + songStatus) * Status Crit factor`. It touches status instances only;
   raw, EFR, element and defense are unchanged. The availability string is `effect1` "Status Attack Boost" (horn.json).
 - The ids `song:attack-s`, `song:attack-l`, `song:element` and `song:affinity` are unchanged; the labels are the data's effect names.
@@ -229,7 +231,7 @@ Inside a group the best wins (S and L do not stack; Attack & Defense (S) compete
   group; Challenger (tree 26: 10 points +10, 15 points +20, raged only) is its own group; horn Affinity Up (+20) is its own group.
 - `affinity = clamp(base + groups, -100, 100)`. `A >= 0`: `crit = 1 + 0.25 * A`. `A < 0`: `crit = 1 - 0.25 * |A|`.
   (Crit damage is x1.25 for raw; no skill changes it.) `A` is the fraction, so 30 points is 0.30.
-- More affinity skills (**source: the owner**, default off): Critical Draw (tree 20, 10 points) +100 points in its own group,
+- More affinity skills (**source: in-game**, default off): Critical Draw (tree 20, 10 points) +100 points in its own group,
   "unsheathe attack"; Latent Power (tree 25 "Gloves Off") 10 points +30, 15 points +50 in its own group, "Latent Power active
   (90 s)" (its stamina effect is not modeled). They add to Critical Eye, Challenger and the others; the clamp still applies.
 
@@ -254,10 +256,10 @@ The weapon's `element`, `element2` and (when unlocked) `awaken` are separate ins
 - **Status** (Poison, Paralysis, Sleep, Blastblight): `effective = shown * statusPercent * songStatus * Status Crit factor`.
   Nothing else applies: no sharpness, no other songs, no Elemental, Amplify or (Ele) Atk. A higher value means faster buildup, not more damage.
   - `statusPercent` group (best wins): Status (tree 48: 10 points +12.5%, 15 points +25%, -10 divides by 1.125) and Enlightened
-    Blade (tree 140, 10 points: +10%, same group). **The 12.5% and 25% values come from the owner.**
+    Blade (tree 140, 10 points: +10%, same group). **The 12.5% and 25% values are `in-game`.**
 - An `awaken` element counts only with the `awaken` flag (Awaken tree 17 or Enlightened Blade tree 140 at 10 points).
 
-### Elemental Crit and Status Crit (**source: the owner**)
+### Elemental Crit and Status Crit (**source: in-game**)
 
 `critFactor = 1 + max(A, 0) * (m - 1)`, with `A` the final clamped affinity as a fraction (the same `A` as the raw crit).
 Negative or zero affinity gives 1. The factor is the last multiplier of the instance:
@@ -272,7 +274,7 @@ skill is off or does not apply). Both are plain toggles, default on.
 | Long Sword, Hammer, Hunting Horn, Lance, Gunlance, Switch Axe, Charge Blade, Insect Glaive | 1.25 | 1.20 |
 
 Gunner values, **pending and unverified, not modeled** (gunners get no damage result): Elemental Crit Light and Heavy Bowgun
-1.30, Bow 1.35; Status Crit Bow 1.50. The owner first said all ranged weapons 1.5 for Status Crit and later gave Bow only
+1.30, Bow 1.35; Status Crit Bow 1.50. The first value given was 1.5 for all ranged weapons for Status Crit; a later table gives Bow only
 (the other ranged classes 1.20): unresolved.
 
 ## Weakness Exploit
@@ -285,7 +287,9 @@ Tenderizer (tree 29) or Brutality (tree 10) at 10 points sets the `weaknessExplo
 - **Gunner damage**, including the gunner crit values above.
 - **Defense rounding:** the in-game rounding of a fractional defense is unverified; the card shows up to one decimal.
 
-## Non-stacking groups (audit against the owner's table)
+## Non-stacking groups (audit against the community table)
+
+**Source of the table: `community`** (a community-maintained list). The numbers inside it that were given separately stay `in-game`.
 
 Members of one row do not stack with each other; different rows add (add types) or multiply (mult types). The registry's group
 for each row:
@@ -297,15 +301,15 @@ for each row:
 | C | Demondrug, Mega Demondrug, Kitchen Atk Up S/M/L | `raw-flat:consumable-c` | matches (Consumables) |
 | D | Might Seed, Might Pill (Cool Cat is a Felyne buff, not modeled) | `raw-flat:consumable-d` | matches |
 | E | Felyne Booster | not modeled | out of scope |
-| F | Attack Up skill tiers | `raw-flat:attack` | matches. Edgemaster (Honed Blade, +20) is in the same group today; pending the owner's answer, not changed |
+| F | Attack Up skill tiers | `raw-flat:attack` | matches. Edgemaster (Honed Blade, +20) is in the same group today; pending a decision, not changed |
 | G | Adrenaline, Wrath Awoken (Felyne Heroics is a Felyne buff, not modeled) | raw: `raw-pct:low-health`; defense: `defense-flat:low-health` | matches (Adrenaline's defense group was renamed from `defense-flat:adrenaline` so it is shared with Wrath) |
 | H | Hunting Horn attack songs (S, L, and the attack part of Attack & Defense (S)) | `song:raw` | matches |
-| I | Fortify | `raw-pct:death-count` (raw), `defense-pct:fortify` (defense) | matches. Pro Dirty Fencer, which is not in the table, shares `raw-pct:death-count` as the owner said earlier |
+| I | Fortify | `raw-pct:death-count` (raw), `defense-pct:fortify` (defense) | matches. Pro Dirty Fencer, which is not in the table, shares `raw-pct:death-count` as given earlier (`in-game`) |
 | J | Challenger, Peak Performance, Prudence (Fleet Feet), Latent Power | exclusive set `overwrite:j` | only one applies, as a whole (see below) |
 
 Group J is an **exclusive set** (`exclusiveSet: 'overwrite:j'` on the four entries): the skills overwrite each other in game, so
 only ONE of them applies, as a whole buff (all of its effects, such as Challenger's raw and its affinity), and the others apply
-nothing. **The one-only rule is the owner's. The winner rule is an assumption: the member whose full calculation gives the highest
+nothing. **The one-only rule is `in-game`. The winner rule is an `assumption`: the member whose full calculation gives the highest
 EFR wins, and a tie goes to registry order.** `overriddenBuffs` (damage.ts) finds the members that are available, switched on
 and have points (more than one), evaluates the calculation with each member alone and keeps the best; `calculateDamage` and the
 Buffs card use that same helper. The loser chips stay toggleable and read "(overridden)" (also in their accessible name).
@@ -315,7 +319,7 @@ Numbers: Challenger (tree 26) `rawFlat` +10 (10 points) / +25 (15 points) and `a
 (first in the registry) wins and Prudence reads "(overridden)"; the number is the same as before. A build with only one member
 active gives exactly the old numbers.
 
-## Assumptions (not confirmed by the owner)
+## Assumptions (not confirmed)
 
 1. Affinity is clamped to [-100, 100] points.
 2. The element percent group and the (Ele) Atk multiplier multiply together.

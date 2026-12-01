@@ -123,7 +123,7 @@ describe('the mixed-group rule is general, not about Adamant', () => {
 })
 
 describe('registry entries and the controls helpers', () => {
-  it('the owner values, groups and defaults', () => {
+  it('the in-game values, groups and defaults', () => {
     const v = (id: string) => BUFFS.find((b) => b.id === I(id))?.effects.map((e) => [e.type, e.group, e.value])
     expect(v('kitchen-attack-s')).toEqual([['rawFlat', 'raw-flat:consumable-c', 3]])
     expect(v('kitchen-attack-m')).toEqual([['rawFlat', 'raw-flat:consumable-c', 5]])

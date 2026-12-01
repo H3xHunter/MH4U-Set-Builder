@@ -1,7 +1,8 @@
 /*
  * Every damage buff as a data entry. Adding a buff means adding one entry here; the formula (damage.ts) never changes.
- * SOURCE: every number comes from the project owner's in-game knowledge of MH4U (docs/damage-model.md), not from the
- * database. Do not "correct" a value without the owner.
+ * SOURCE (provenance tags: db, in-game, community, assumption): every number is `in-game` (known from playing MH4U, not
+ * verifiable from the game files and not taken from the database; see docs/damage-model.md). Do not "correct" a value
+ * without confirming it.
  *
  * Every skill buff has a toggle so a skill can be switched off in the calculation only. They default on, except the
  * conditional ones (Adrenaline, Fortify, Pro Dirty Fencer, Punishing Draw, Critical Draw, Wrath Awoken, Latent Power), which
@@ -121,7 +122,7 @@ export interface Buff {
   classes?: readonly string[]
   /**
    * Buffs with the same set id overwrite each other: only one applies, as a whole (all its effects), and the others apply
-   * nothing. The one-only rule is the owner's; the winner (the highest EFR, ties to registry order) is an assumption.
+   * nothing. The one-only rule is `in-game`; the winner (the highest EFR, ties to registry order) is an `assumption`.
    */
   exclusiveSet?: string
   /**
@@ -137,7 +138,7 @@ export interface Buff {
 }
 
 const GLAIVE = ['Insect Glaive'] as const
-/** Challenger, Peak Performance, Prudence (Fleet Feet) and Latent Power overwrite each other (owner). */
+/** Challenger, Peak Performance, Prudence (Fleet Feet) and Latent Power overwrite each other (in-game). */
 const EXCLUSIVE_J = 'overwrite:j'
 
 const eleAtk = (id: string, tree: number, element: string): Buff => ({
@@ -276,7 +277,7 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'statusPercent', group: 'status-pct', value: { 10: 12.5, 15: 25 } }],
   },
 
-  // Skills: draw attacks, full health and low health (the owner's values)
+  // Skills: draw attacks, full health and low health (in-game values)
   {
     id: 'skill:punishing-draw',
     label: 'Punishing Draw',
@@ -325,7 +326,7 @@ export const BUFFS: readonly Buff[] = [
     source: 'skill',
     skill: { tree: 5, tiers: [10] },
     toggle: { default: false, condition: 'health below 40%' },
-    // SOURCE: owner. Raw +30% and defense +45, each in the same group as Adrenaline's (best wins across them).
+    // SOURCE: in-game. Raw +30% and defense +45, each in the same group as Adrenaline's (best wins across them).
     effects: [
       { type: 'rawPercent', group: 'raw-pct:low-health', value: { 10: 30 } },
       { type: 'defenseFlat', group: 'defense-flat:low-health', value: { 10: 45 } },
@@ -366,7 +367,7 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'statusCrit', group: 'status-crit', value: 20, byClass: { 'Great Sword': 15 } }],
   },
 
-  // Skills: defense and low-health / death-count attack (the owner's values)
+  // Skills: defense and low-health / death-count attack (in-game values)
   {
     id: 'skill:defense',
     label: 'Defense',
@@ -375,7 +376,7 @@ export const BUFFS: readonly Buff[] = [
     toggle: { default: true },
     effects: [{ type: 'defenseFlat', group: 'defense-flat:skill', value: { 10: 10, 15: 15, 20: 20, 25: 25 } }],
   },
-  // Iron Wall and Iron Skin. SOURCE: owner. Iron Wall is Defense Up (L): +20 in the Defense skill's group (best wins), plus
+  // Iron Wall and Iron Skin. SOURCE: in-game. Iron Wall is Defense Up (L): +20 in the Defense skill's group (best wins), plus
   // immunity to Defense Down (the flag drops every negative defense value). Iron Skin is the immunity only.
   {
     id: 'skill:iron-wall',
@@ -475,7 +476,7 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'defenseFlat', group: 'defense-flat:armortalon', value: 18 }],
   },
 
-  // Consumables (SOURCE: owner; Palico and Felyne buffs (Booster, Heroics, Cool Cat, Specialist, Defender) are intentionally
+  // Consumables (SOURCE: in-game; Palico and Felyne buffs (Booster, Heroics, Cool Cat, Specialist, Defender) are intentionally
   // not modeled). Added from the "Add item" selector, default off. Attack: rawFlat, best wins inside each group, groups add.
   ...[
     { id: 'kitchen-attack-s', label: 'Attack Up (S) (meal)', v: 3 },
@@ -488,7 +489,7 @@ export const BUFFS: readonly Buff[] = [
     { id: 'might-seed', label: 'Might Seed', v: 10 },
     { id: 'might-pill', label: 'Might Pill', v: 25 },
   ].map(({ id, label, v }): Buff => consumable(id, label, 'Might Seed and Pill', [{ type: 'rawFlat', group: 'raw-flat:consumable-d', value: v }])),
-  // Defense. The Armorskins and the meal Defense Ups share one flat group (assumption: the owner assumed they share one).
+  // Defense. The Armorskins and the meal Defense Ups share one flat group (assumption: they share one group).
   ...[
     { id: 'armorskin', label: 'Armorskin', v: 15 },
     { id: 'mega-armorskin', label: 'Mega Armorskin', v: 25 },
@@ -501,7 +502,7 @@ export const BUFFS: readonly Buff[] = [
   consumable('adamant-seed', 'Adamant Seed', 'Adamant Seed and Pill', [{ type: 'defenseFlat', group: 'adamant', value: 20 }]),
   consumable('adamant-pill', 'Adamant Pill', 'Adamant Seed and Pill', [{ type: 'defensePercent', group: 'adamant', value: 30 }]),
 
-  // Hunting Horn songs. SOURCE: the owner. Encore is always assumed. A song exists only when the equipped horn's notes
+  // Hunting Horn songs. SOURCE: in-game. Encore is always assumed (assumption). A song exists only when the equipped horn's notes
   // have a horn.json row with its effect name (`hornEffect`); the other effects of the table (health, resistances, wind
   // pressure, Divine Protection (chance-based)) are ignored.
   {
@@ -564,8 +565,8 @@ export const BUFFS: readonly Buff[] = [
     effects: [{ type: 'songElement', group: 'song:element', value: 20 }],
   },
 
-  // Status Attack Boost: SOURCE: owner, +13% at encore, a final multiplier after statusPercent (the owner confirmed the
-  // value; the order is an assumption).
+  // Status Attack Boost: SOURCE: in-game, +13% at encore, a final multiplier after statusPercent (the value is confirmed
+  // from in-game knowledge; the order is an assumption).
   {
     id: 'song:status',
     label: 'Status Attack Boost',

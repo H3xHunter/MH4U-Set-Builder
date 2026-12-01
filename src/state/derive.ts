@@ -23,7 +23,7 @@ export interface DerivedBuild {
   skills: SkillRow[]
   /** Sum over worn pieces of `defense`, or of `maxDefense` when armorLevel is 'max' (see fallback below). */
   armorDefense: number
-  /** The weapon's `defenseBonus`; confirmed by Hex to be added like armor defense. */
+  /** The weapon's `defenseBonus`; `in-game`: confirmed to be added like armor defense. */
   weaponDefenseBonus: number
   /** armorDefense + weaponDefenseBonus: the base the defense buffs work on (see calculateDefense). */
   baseDefense: number

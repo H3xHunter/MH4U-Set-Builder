@@ -134,7 +134,7 @@ describe('Elemental Crit and Status Crit: crit factor = 1 + max(A, 0) * (m - 1),
     expect(efe(fire('Great Sword'), { 130: 10, 20: 10 }, [...ELE, 'skill:critical-draw']).effectiveShown).toBeCloseTo(837, 9)
   })
 
-  it('every blademaster class has the owner multiplier (m) for both skills', () => {
+  it('every blademaster class has the in-game multiplier (m) for both skills', () => {
     const ELE_M: Record<string, number> = { 'Great Sword': 1.2, 'Sword and Shield': 1.35, 'Dual Blades': 1.35 }
     const STA_M: Record<string, number> = { 'Great Sword': 1.15 }
     for (const c of BLADEMASTER_CLASSES) {
@@ -160,7 +160,7 @@ describe('registry entries of the remaining damage skills', () => {
   }
   const trees = new Map(data.skills.map((t) => [t.id, t]))
 
-  it('tree ids and tiers are the ones the owner named', () => {
+  it('tree ids and tiers are the expected ones (in-game values)', () => {
     const want: [string, number, string, number[]][] = [
       ['skill:punishing-draw', 21, 'Punishing Draw', [10]],
       ['skill:sheath-control', 8, 'Sheath Control', [10]],

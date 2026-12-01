@@ -5,7 +5,7 @@ import { itemName } from './materials'
  * Where a material comes from, as plain rows for the UI. Pure; no React.
  * Shown: monster drops, gathering, quest rewards, Wyporium trades, arena quests, and a plain Veggie Elder flag.
  * NOT shown: combining (only named in `otherKinds`).
- * Wyporium direction (confirmed by Hex in game, and by the data: see docs/data-format.md): in the source table
+ * Wyporium direction (`in-game`, and `db`, the data confirms it: see docs/data-format.md): in the source table
  * `item_in_id` is the item the player RECEIVES and `item_out_id` the item they HAND IN. A material gets a Wyporium
  * row only when it is the received side. The data holds no quantities, so none is claimed.
  * Exact duplicate rows (all fields equal) are collapsed into one row with `count`; nothing is summed or dropped.
