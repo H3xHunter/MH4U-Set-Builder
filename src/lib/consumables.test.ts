@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { ALL_SONG_ROWS, ALL_SONGS_NOTES } from '@/state/fixtures'
+import { ALL_SONGS_NOTES, ALL_SONG_ROWS, only } from '@/state/fixtures'
 import { addItem, consumablesOf, INITIAL_CONTROLS, parseAddedItems, removeItem, resolveToggles } from '@/state/damageControls'
 import { BUFFS, type Buff } from './buffRegistry'
-import { calculateDamage, calculateDefense, defaultToggles, DEFAULT_TOGGLES, listToggles, type SkillTotals } from './damage'
+import { calculateDamage, calculateDefense, DEFAULT_TOGGLES, listToggles, type SkillTotals } from './damage'
 
 const data = loadRealData()
 const horn = data.weapons.find((w) => w.id === 5984) as Weapon // Rinforzato: true raw 240, affinity 0, white on the base bar
-const IDS = Object.keys(defaultToggles())
-/** Every buff off except the ids in `on`. */
-const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, false])), ...Object.fromEntries(on.map((id) => [id, true])) })
 const efr = (on: string[], registry = BUFFS, skills: SkillTotals = {}) => {
   const r = calculateDamage({ weapon: horn, skills, toggles: only(...on), horn: data.horn }, registry)
   if (!r.ok) throw new Error(r.reason)
