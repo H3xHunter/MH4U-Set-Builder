@@ -112,7 +112,7 @@ no longer has it (Handicraft switched off).
     weapon, where damage is not modeled.
   - "Reset buffs" puts every toggle back to its registry default and keeps the chosen sharpness color. Added consumables stay
     as chips, but their default is off, so they turn off; use the chip's remove button to take one away.
-- **Weapon picker:** a "True" column after Attack shows `attack / class multiplier` (an integer) for every class; on narrow screens the row's second line shows "True 240".
+- **Weapon picker:** every row has the name on its first line (indented by tree depth) and its stats on a second line at every screen width: "Atk", "True" (`attack / class multiplier`, an integer, for every class, such as "True 240"), "Aff", the element or status, and the slots. There is no column header row. The tree indent per level is the CSS token `--tree-indent` in `index.css`: 16px below 48rem (the dialog is full width there), 20px from 48rem (the dialog has reached its 48rem maximum) and 24px from 64rem. Depth is applied as a class built on the token (`pl-[calc(var(--tree-indent)*N)]`, no style attribute) to one block that holds both lines, so the stats line starts under the name text (the chevron slot is the only inner offset) and wraps onto further lines with the same indent when its items do not fit.
 - **Mobile summary:** EFR and EFE (the shown value of each instance, "Status " before a status value, " / " between two,
   an en dash when unavailable) next to the defense total.
 
@@ -174,6 +174,35 @@ Source of every number: **in-game.** Resistances are not touched by any of these
   factor, flat sum and song factor. The in-game rounding of a fractional defense is unverified.
 - Armorcharm and Armortalon are on by default, so the default total is 30 above armor plus weapon bonus. An empty build still
   shows "-".
+
+## Horn notes, the song card and the song filter
+
+Display and picker logic only: no damage number and no song buff changes. The code is `src/lib/hornNotes.ts` (pure functions),
+`src/components/horn/` (the circles and the song card) and `WeaponPicker.tsx`.
+
+- **Notes:** a horn's notes code ("PBR") is drawn as colored circles with the letter inside: W white, P purple, R red, O orange,
+  Y yellow, G green, B blue, C cyan. One CSS token per note in `index.css` (`--note-w` and so on) and one dark ink token
+  (`--note-ink`). The accessible label spells the colors ("Purple, Blue, Red"); color is never the only carrier. An unexpected
+  letter gets a neutral circle with the letter. Contrast of the ink on each circle: W 17.64, P 5.15, R 4.94, O 7.88, Y 11.51,
+  G 7.81, B 6.05, C 9.19 (all at least 4.5:1).
+- **Where:** on every Hunting Horn row of the weapon picker, on the row's second line between "True" and "Aff" (there is no
+  Notes column), and in the Buffs card Songs group, in place of the old "Notes: XYZ" text. The "No damage or defense songs for
+  this horn" message is unchanged.
+- **Song card:** the notes are a button of their own. It opens a compact centered native `<dialog>` (`showModal()`, 28rem max
+  width, scrolls inside) that closes with Esc, a backdrop click or the close button; the browser returns focus to the button.
+  Esc does not reach the weapon picker behind it. The title is the horn's name and its notes. The body lists every row of
+  `horn.json` for that notes code: the song's own note sequence, effect 1, effect 2 (only when the data has one; "N/A" is
+  not shown), and "Duration" and "Extension" exactly as the data gives them (for example "90(120)" and "+60(+90)"; the data
+  does not say what the parenthesis means or the unit, so none is claimed). The open state is session-only.
+- **Counted marks:** a row whose effect 1 is a key of `SONG_BUFF_BY_EFFECT` shows "Counted in damage", "Counted in defense", or
+  "Counted in damage and defense" (the buff has effects in both areas, as "Attack & Defense Boost (S)" does). The area comes from
+  the registry (`buffAreas`). All other rows are information only. **Source: assumption** for the wording of the combined mark.
+- **Filter:** in the Hunting Horn class view, a native select "Plays song effect" ("Any song" by default) lists every distinct
+  effect name of `horn.json` (effect 1 and effect 2, exact strings, sorted; the placeholder "N/A" is not an effect). A horn
+  matches when any row for its notes code has that name in either column. The upgrade tree is kept: matching horns and all
+  their ancestors up to the root are shown, everything else is hidden, and ancestors that do not match are muted. While the
+  filter is on the tree is shown unfolded (like a name search), and it combines with the name search and "Final forms only".
+  If nothing matches the list says "No horns play this effect". The filter is session-only and not part of the saved build.
 
 ## Consumables
 

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Section } from '@/components/layout/Section'
+import { NotesButton } from '@/components/horn/SongCard'
 import { Button } from '@/components/ui/button'
 import { buffAreas, type BuffArea, type BuffSource } from '@/lib/buffRegistry'
 import { kinsectText, type ToggleEntry } from '@/lib/damage'
@@ -88,7 +89,7 @@ export function BuffGroup({
           <BuffChip key={e.id} entry={e} on={state(e)} onChange={(on) => onToggle(e.id, on)} overridden={overridden.includes(e.id)} />
         ))}
       </div>
-      {note && <p className="mt-1 text-xs text-muted-foreground">{note}</p>}
+      {note && <div className="mt-1 text-xs text-muted-foreground">{note}</div>}
     </details>
   )
 }
@@ -144,6 +145,17 @@ function Consumables({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
   )
 }
 
+/** The equipped horn's notes as circles; clicking them opens the song card. */
+function HornNotes({ dmg }: { dmg: DamageState }) {
+  const w = dmg.weapon
+  if (!w?.hornNotes) return null
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      Notes <NotesButton weaponName={w.name} notes={w.hornNotes} rows={dmg.horn} />
+    </span>
+  )
+}
+
 /** The toggleable buffs of one area, by source. The same buff id is the same state wherever it shows. */
 function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
   const groups = dmg.groups
@@ -159,7 +171,7 @@ function AreaBuffs({ dmg, area }: { dmg: DamageState; area: BuffArea }) {
           toggles={dmg.toggles}
           onToggle={dmg.setToggle}
           overridden={dmg.overridden}
-          note={g.source === 'song' ? `Notes: ${dmg.weapon?.hornNotes}` : g.source === 'kinsect' ? kinsectText(dmg.kinsect) : undefined}
+          note={g.source === 'song' ? <HornNotes dmg={dmg} /> : g.source === 'kinsect' ? kinsectText(dmg.kinsect) : undefined}
         />
       ))}
       <Consumables dmg={dmg} area={area} />

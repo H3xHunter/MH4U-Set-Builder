@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { displayHeading } from '@/components/layout/Section'
-import { isBackdropClose } from '@/lib/backdrop'
+import { isBackdropClose, isOwnDialogEvent } from '@/lib/backdrop'
 import { cn } from '@/lib/utils'
 
 /**
@@ -68,11 +68,13 @@ export function Modal({
         }
       }}
       // Esc otherwise: take over the native close so React state stays the single source of truth.
+      // `cancel` and `close` of a dialog nested in this one reach these handlers too: only this dialog's own count.
       onCancel={(e) => {
+        if (!isOwnDialogEvent(e)) return
         e.preventDefault()
         ;(onEscape ?? onClose)()
       }}
-      onClose={onClose}
+      onClose={(e) => isOwnDialogEvent(e) && onClose()}
       // A backdrop click is a press and a click that both landed on the dialog element itself (see isBackdropClose).
       onPointerDown={(e) => (pressed.current = e.target)}
       onClick={(e) => {

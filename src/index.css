@@ -79,6 +79,20 @@
   --sharp-blue: #4d8dff;
   --sharp-white: #f1f5f9;
   --sharp-purple: #a06cd5;
+  /* Weapon picker tree: indent per level. Steps up where the dialog has reached its max width (md) and on large screens (lg). */
+  --tree-indent: 16px;
+  /* Horn notes (circles with the letter inside); --note-ink on each gives at least 4.5:1 (see docs/damage-model.md). */
+  --note-w: #f1f5f9;
+  --note-p: #a06cd5;
+  --note-r: #e5484d;
+  --note-o: #f28c28;
+  --note-y: #e8c547;
+  --note-g: #52b788;
+  --note-b: #4d8dff;
+  --note-c: #2ec4d6;
+  --note-unknown: #5f6a7b;
+  --note-ink: #0b0e13;
+  --note-unknown-ink: #ffffff;
   /* Materials that come from earlier steps of the weapon path (placeholder). */
   --material-path: #4FD1C5;
   --jewel-blue: #3b6fe0;
@@ -385,5 +399,38 @@ html:has(dialog[open]) {
   .sk-dimmed,
   .sk-flash {
     animation: none;
+  }
+}
+
+/* The song card: a compact centered native dialog (the weapon picker's .modal is a tall sheet). */
+.song-card {
+  margin: auto;
+  padding: 0;
+  width: calc(100% - 2rem);
+  max-width: 28rem;
+  max-height: min(80dvh, 36rem);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+  background: hsl(var(--surface));
+  color: inherit;
+  box-shadow: 0 10px 40px hsl(0 0% 0% / 0.5);
+}
+.song-card[open] {
+  display: flex;
+}
+.song-card::backdrop {
+  background: hsl(0 0% 0% / 0.6);
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --tree-indent: 20px;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --tree-indent: 24px;
   }
 }
