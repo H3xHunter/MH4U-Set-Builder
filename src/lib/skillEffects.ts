@@ -10,7 +10,7 @@ export interface Resistances {
 export type Element = keyof Resistances
 
 /**
- * Skill effects on element resistance, as confirmed by Hex from the game.
+ * Skill effects on element resistance, `in-game` values, confirmed from the game.
  * Keyed by skill tree id (the converter keeps the source ids); the real-data test checks ids, names and thresholds.
  * The Defense skill lives in the buff registry (buffRegistry.ts) with the other defense buffs.
  * Everything else (Def Lock, Status Res, Blight Res and so on) is deliberately NOT modeled.

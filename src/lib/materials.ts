@@ -4,7 +4,7 @@ import { armorById, weaponsById, type BuildState } from '@/state/build'
 /*
  * Materials of a build. Pure functions; no React, no storage.
  *
- * HEX-APPROVED DESIGN. The game meaning of create vs improve comes from database column names and is UNVERIFIED.
+ * APPROVED DESIGN. The game meaning of create vs improve comes from database column names (`db`) and is UNVERIFIED.
  *
  * Armor: every worn piece contributes its `create` lines. A piece with no recipe contributes nothing and is listed
  * with `lines: null` ("no recipe in the data").

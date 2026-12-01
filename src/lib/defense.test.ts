@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { mkWeapon } from '@/state/fixtures'
+import { ALL_SONG_ROWS, ALL_SONGS_NOTES, mkWeapon } from '@/state/fixtures'
 import { BUFFS } from './buffRegistry'
 import { calculateDamage, calculateDefense, defaultToggles, type SkillTotals } from './damage'
 
@@ -11,8 +11,14 @@ const IDS = Object.keys(defaultToggles())
 /** Every buff off except the ids in `on`, so a test turns on only what it checks. */
 const only = (...on: string[]) => ({ ...Object.fromEntries(IDS.map((id) => [id, false])), ...Object.fromEntries(on.map((id) => [id, true])) })
 
-const def = (base: number, skills: SkillTotals, on: string[], weaponClass: string | null = 'Great Sword', registry = BUFFS) =>
-  calculateDefense({ base, weaponClass, skills, toggles: only(...on) }, registry)
+const def = (
+  base: number,
+  skills: SkillTotals,
+  on: string[],
+  weaponClass: string | null = 'Great Sword',
+  registry = BUFFS,
+  hornNotes: string | null = weaponClass === 'Hunting Horn' ? ALL_SONGS_NOTES : null,
+) => calculateDefense({ base, weaponClass, hornNotes, horn: ALL_SONG_ROWS, skills, toggles: only(...on) }, registry)
 /** The registry without class limits, to test arithmetic that mixes a horn song with kinsect buffs (the real game cannot). */
 const ANY_CLASS = BUFFS.map((b) => ({ ...b, classes: undefined }))
 
@@ -24,26 +30,26 @@ describe('defense: base * percent groups + flat groups, times the song', () => {
     expect(r).toMatchObject({ base: 700, percentFactor: 1, flatTotal: 50, preSong: 750, songFactor: 1, total: 750 })
   })
 
-  it('Fortify twice (+30%) with Defense Up (L), charm and talon: 700 * 1.3 + 50 = 960; with song L: 960 * 1.2 = 1152', () => {
+  it('Fortify twice (+30%) with Defense Up (L), charm and talon: 700 * 1.3 + 50 = 960; with Defense Boost (L): 960 * 1.2 = 1152', () => {
     const skills = { 32: 20, 96: 10 }
     const on = ['skill:defense', 'skill:fortify-2', ...CHARM_TALON]
     const r = def(700, skills, on)
     expect(r.percentFactor).toBeCloseTo(1.3, 12)
     expect(r.total).toBeCloseTo(960, 9)
-    const horn = def(700, skills, [...on, 'song:attack-l'], 'Hunting Horn')
+    const horn = def(700, skills, [...on, 'song:defense-l'], 'Hunting Horn')
     expect(horn.songFactor).toBeCloseTo(1.2, 12)
     expect(horn.total).toBeCloseTo(1152, 9)
   })
 
-  it('Fortify twice with kinsect Triple (+8%): 700 * 1.3 * 1.08 = 982.8, + 50 = 1032.8; with song L: 1239.36', () => {
+  it('Fortify twice with kinsect Triple (+8%): 700 * 1.3 * 1.08 = 982.8, + 50 = 1032.8; with Defense Boost (L): 1239.36', () => {
     const skills = { 32: 20, 96: 10 }
     const on = ['skill:defense', 'skill:fortify-2', 'kinsect:red', 'kinsect:white', 'kinsect:orange', ...CHARM_TALON]
     const glaive = def(700, skills, on, 'Insect Glaive')
     expect(glaive.percentFactor).toBeCloseTo(1.3 * 1.08, 12)
     expect(glaive.total).toBeCloseTo(1032.8, 9)
     // A horn song and the kinsect never meet in the real game; the class limits are lifted for this arithmetic.
-    expect(def(700, skills, [...on, 'song:attack-l'], 'Insect Glaive', ANY_CLASS).total).toBeCloseTo(1239.36, 9)
-    expect(def(700, skills, [...on, 'song:attack-l'], 'Insect Glaive').total).toBeCloseTo(1032.8, 9) // a glaive gets no song
+    expect(def(700, skills, [...on, 'song:defense-l'], 'Insect Glaive', ANY_CLASS, ALL_SONGS_NOTES).total).toBeCloseTo(1239.36, 9)
+    expect(def(700, skills, [...on, 'song:defense-l'], 'Insect Glaive').total).toBeCloseTo(1032.8, 9) // a glaive has no horn notes: no song
   })
 
   it('Defense Down (-10) subtracts the inverse of +10', () => {
@@ -78,12 +84,12 @@ describe('defense: base * percent groups + flat groups, times the song', () => {
     expect(def(700, { 46: 5 }, ['skill:adrenaline']).total).toBe(700)
   })
 
-  it('songs: Attack and Defense Up S and L share one group (best wins) and need a Hunting Horn', () => {
-    const s = def(700, {}, ['song:attack-s'], 'Hunting Horn')
-    expect(s.total).toBeCloseTo(805, 9)
-    expect(def(700, {}, ['song:attack-s', 'song:attack-l'], 'Hunting Horn').total).toBeCloseTo(840, 9) // 20%, not 35%
-    expect(def(700, {}, ['song:attack-l'], 'Great Sword').total).toBe(700)
-    expect(def(700, {}, ['song:attack-l'], null).total).toBe(700) // no weapon: no song
+  it('songs: Defense Boost S and L share one group (best wins) and need a horn with those notes', () => {
+    expect(def(700, {}, ['song:defense-s'], 'Hunting Horn').total).toBeCloseTo(805, 9)
+    expect(def(700, {}, ['song:defense-s', 'song:defense-l'], 'Hunting Horn').total).toBeCloseTo(840, 9) // 20%, not 35%
+    expect(def(700, {}, ['song:defense-l'], 'Great Sword').total).toBe(700)
+    expect(def(700, {}, ['song:defense-l'], null).total).toBe(700) // no weapon: no song
+    expect(def(700, {}, ['song:attack-l', 'song:attack-s'], 'Hunting Horn').total).toBe(700) // attack songs have no defense effect
   })
 
   it('a switched-off buff gives nothing; the other items keep working', () => {
@@ -138,16 +144,23 @@ describe('attack side of the shared buffs (Great Sword 5014: true raw 240, +30% 
     expect(base.efrTrue).toBeCloseTo(240 * 1.32 * 1.075, 9)
   })
 
-  it('the horn songs keep their attack numbers and gain the defense effect (same toggle)', () => {
-    const horn = mkWeapon(1, 0, { class: 'Hunting Horn', attack: 1248, affinity: 0, sharpness: { base: [0, 0, 0, 0, 0, 1, 0], plus: [0, 0, 0, 0, 0, 1, 0] } })
+  it('the attack songs are attack only; Defense Boost is defense only', () => {
+    const horn = mkWeapon(1, 0, {
+      class: 'Hunting Horn',
+      hornNotes: ALL_SONGS_NOTES,
+      attack: 1248,
+      affinity: 0,
+      sharpness: { base: [0, 0, 0, 0, 0, 1, 0], plus: [0, 0, 0, 0, 0, 1, 0] },
+    })
     const atk = (on: string[]) => {
-      const r = calculateDamage({ weapon: horn, skills: {}, toggles: only(...on) })
+      const r = calculateDamage({ weapon: horn, skills: {}, toggles: only(...on), horn: ALL_SONG_ROWS })
       if (!r.ok) throw new Error(r.reason)
       return r.efrTrue
     }
     expect(atk(['song:attack-l'])).toBeCloseTo(240 * 1.2 * 1.32, 9)
     expect(atk(['song:attack-s'])).toBeCloseTo(240 * 1.15 * 1.32, 9)
-    expect(def(700, {}, ['song:attack-l'], 'Hunting Horn').total).toBeCloseTo(840, 9)
+    expect(atk(['song:defense-l'])).toBeCloseTo(240 * 1.32, 9)
+    expect(def(700, {}, ['song:attack-l'], 'Hunting Horn').total).toBe(700)
   })
 })
 
@@ -170,12 +183,16 @@ describe('registry: defense entries against the skills data', () => {
     expect(trees.get(139)?.tiers.map((t) => [t.points, t.name])).toEqual([[10, 'Pro Dirty Fencer']])
   })
 
-  it('the defense items and song entries have the owner values', () => {
+  it('the defense items and song entries have the in-game values', () => {
     const effect = (id: string, type: string) => BUFFS.find((b) => b.id === id)?.effects.find((e) => e.type === type)?.value
     expect(effect('item:armorcharm', 'defenseFlat')).toBe(12)
     expect(effect('item:armortalon', 'defenseFlat')).toBe(18)
-    expect(effect('song:attack-s', 'songDefense')).toBe(15)
-    expect(effect('song:attack-l', 'songDefense')).toBe(20)
+    expect(effect('song:defense-s', 'songDefense')).toBe(15)
+    expect(effect('song:defense-l', 'songDefense')).toBe(20)
+    expect(effect('song:attack-defense-s', 'songDefense')).toBe(15)
+    expect(effect('song:attack-defense-s', 'songRaw')).toBe(15)
+    expect(effect('song:attack-s', 'songDefense')).toBeUndefined()
+    expect(effect('song:attack-l', 'songDefense')).toBeUndefined()
     expect(effect('kinsect:white-orange', 'defensePercent')).toBe(6)
     expect(effect('kinsect:triple', 'defensePercent')).toBe(8)
   })

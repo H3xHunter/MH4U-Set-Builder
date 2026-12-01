@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { mkWeapon } from '@/state/fixtures'
+import { ALL_SONG_ROWS, ALL_SONGS_NOTES, mkWeapon } from '@/state/fixtures'
 import { calculateDamage, classMultiplier, defaultToggles, trueRaw, type SkillTotals } from './damage'
 import { CLASS_MULTIPLIERS } from './damageTables'
 
@@ -31,11 +31,11 @@ const SONG_ELE = 'song:element'
 const BASE = Object.fromEntries(Object.keys(defaultToggles()).map((k) => [k, k.startsWith('skill:') && k !== RAGED]))
 const calc = (weapon: Weapon, skills: SkillTotals = {}, on: string[] = [], sharpnessColor?: number) => {
   const toggles = { ...BASE, ...Object.fromEntries(on.map((k) => [k, true])) }
-  const r = calculateDamage({ weapon, skills, toggles, sharpnessColor })
+  const r = calculateDamage({ weapon, skills, toggles, sharpnessColor, horn: ALL_SONG_ROWS })
   if (!r.ok) throw new Error(r.reason)
   return r
 }
-const horn = (over: Partial<Weapon> = {}) => mkWeapon(1, 0, { class: 'Hunting Horn', attack: 1248, affinity: 30, sharpness: WHITE, ...over })
+const horn = (over: Partial<Weapon> = {}) => mkWeapon(1, 0, { class: 'Hunting Horn', hornNotes: ALL_SONGS_NOTES, attack: 1248, affinity: 30, sharpness: WHITE, ...over })
 
 describe('trueRaw and class multipliers', () => {
   it('divides the displayed attack by the class multiplier', () => {
@@ -75,7 +75,7 @@ describe('raw, affinity and sharpness: Great Sword 5014 (1152 attack, +30%)', ()
     expect(r.rawBeforeSong).toBe(296) // 1296 / 4.8 = 270, + 20 + 6
     expect(r.sharpness.selected).toBe(5)
     expect(r.efrTrue).toBeCloseTo(296 * 1.32, 6) // 390.72
-    expect(r.instances).toEqual([{ kind: 'element', slot: 'element', type: 'Fire', shownBase: 620, effectiveShown: expect.closeTo(620 * 1.125, 6) }]) // 697.5
+    expect(r.instances).toEqual([{ kind: 'element', slot: 'element', type: 'Fire', shownBase: 620, effectiveShown: expect.closeTo(620 * 1.125, 6), critFactor: 1 }]) // 697.5
   })
 
   it('Attack Up (L) song on a Hunting Horn with the same numbers: 452.9448', () => {

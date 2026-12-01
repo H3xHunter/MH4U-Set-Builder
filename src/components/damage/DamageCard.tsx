@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { Section } from '@/components/layout/Section'
 import { classMultiplier } from '@/lib/damage'
 import { SHARPNESS_ELEMENT, SHARPNESS_RAW } from '@/lib/damageTables'
-import { formatDecimal, formatFactor, formatSignedDecimal, instanceLabel, SHARPNESS_NAMES } from '@/lib/damageView'
+import { critText, formatDecimal, formatFactor, formatSignedDecimal, instanceLabel, SHARPNESS_NAMES } from '@/lib/damageView'
 import { cn } from '@/lib/utils'
 import { isDoubleAffinity } from '@/lib/weaponFormat'
 import type { DamageState } from '@/state/useDamageControls'
@@ -84,6 +84,7 @@ export function DamageCard({ dmg }: { dmg: DamageState }) {
               <span className="flex items-center gap-1.5 text-sm">
                 <span aria-hidden="true" className={cn('size-2 rounded-full', ELEMENT_DOT[i.type] ?? 'bg-muted-foreground')} />
                 {instanceLabel(i)}
+                {critText(i) && <span className="text-xs text-muted-foreground">{critText(i)}</span>}
               </span>
               <span className="font-mono text-lg font-semibold">{formatDecimal(i.effectiveShown)}</span>
             </li>

@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
+  addItem,
   chooseSharpness,
   computeDamage,
   INITIAL_CONTROLS,
+  removeItem,
   resetToggles,
   setToggle,
   type DamageView,
@@ -14,17 +16,21 @@ export type DamageState = DamageView & {
   setToggle: (id: string, on: boolean) => void
   reset: () => void
   chooseColor: (color: number) => void
+  addItem: (id: string) => void
+  removeItem: (id: string) => void
 }
 
 /** The damage result of the build plus its session-only controls (toggles, sharpness color). Nothing is persisted. */
 export function useDamageControls(b: ReturnType<typeof useBuild>): DamageState {
   const [controls, setControls] = useState(INITIAL_CONTROLS)
-  const view = useMemo(() => computeDamage(b.derived, b.ctx.data.skills, controls), [b.derived, b.ctx.data.skills, controls])
+  const view = useMemo(() => computeDamage(b.derived, b.ctx.data.skills, controls, b.ctx.data.horn), [b.derived, b.ctx.data.skills, b.ctx.data.horn, controls])
   if (view.controls !== controls) setControls(view.controls)
   const weaponId = view.weapon?.id
   return {
     ...view,
     setToggle: useCallback((id: string, on: boolean) => setControls((c) => setToggle(c, id, on)), []),
+    addItem: useCallback((id: string) => setControls((c) => addItem(c, id)), []),
+    removeItem: useCallback((id: string) => setControls((c) => removeItem(c, id)), []),
     reset: useCallback(() => setControls(resetToggles), []),
     chooseColor: useCallback((color: number) => weaponId !== undefined && setControls((c) => chooseSharpness(c, weaponId, color)), [weaponId]),
   }

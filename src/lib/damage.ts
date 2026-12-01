@@ -1,4 +1,4 @@
-import type { SkillTree, Weapon } from '@/data/types'
+import type { HornSong, SkillTree, Weapon } from '@/data/types'
 import { BUFF_SOURCES, BUFFS, buffAreas, EFFECT_AREA, EFFECT_TYPES, type Buff, type BuffArea, type BuffSource, type Effect, type EffectType } from './buffRegistry'
 import * as T from './damageTables'
 import { activeTier } from './skills'
@@ -6,10 +6,11 @@ import { hunterTypeOfClass } from './weaponClass'
 
 /*
  * Effective raw (EFR) and effective element/status of a build. Pure; no React, no storage.
- * The numbers live in buffRegistry.ts and damageTables.ts (the owner's); this file only collects the active effects,
+ * The numbers live in buffRegistry.ts and damageTables.ts (in-game values); this file only collects the active effects,
  * groups them and combines them by type. The order in words: raw percent, then raw flat, then the song multiplier,
  * sharpness and crit; affinity adds up on its own; each element instance takes its percent, multiplier and flat, then
- * the song and sharpness multipliers; a status instance takes only its status percent. The full formula, the effect
+ * the song and sharpness multipliers; a status instance takes its status percent and the status song; Elemental Crit and Status Crit are the
+ * last multiplier of their instance kind. The full formula, the effect
  * types and the assumptions are in docs/damage-model.md.
  * Blademasters only: a gunner gets `ok: false`. Nothing here depends on motion values or monster hitzones.
  */
@@ -58,6 +59,8 @@ export interface DamageInput {
   toggles: DamageToggles
   /** Sharpness color 0..6; used only if it has points in the active bar, else the default (top color). */
   sharpnessColor?: number
+  /** The horn_melodies rows: a horn plays the songs of the rows whose notes equal its own. Default: none, so no song is available. */
+  horn?: readonly HornSong[]
 }
 
 export interface InstanceResult {
@@ -69,6 +72,8 @@ export interface InstanceResult {
   shownBase: number
   /** Element: effective element damage (sharpness and songs applied). Status: buildup value (a higher value is faster buildup, not more damage). */
   effectiveShown: number
+  /** Elemental Crit (element) or Status Crit (status): 1 when the skill is off, affinity is not positive or the kind does not match. Already in effectiveShown. */
+  critFactor: number
 }
 
 export interface SharpnessInfo {
@@ -110,9 +115,31 @@ export function trueRaw(weapon: Pick<Weapon, 'attack' | 'class'>): number | null
 const tierOf = (b: Buff, skills: SkillTotals): number | null =>
   b.skill ? (activeTier(b.skill.tiers.map((points) => ({ points, name: '' })), skills[b.skill.tree] ?? 0)?.points ?? null) : null
 
-/** A buff exists for this build: its class fits (a class-limited buff needs a weapon) and its skill reaches a tier. */
-const isAvailable = (b: Buff, weaponClass: string | null, skills: SkillTotals): boolean =>
-  (!b.classes || (weaponClass !== null && b.classes.includes(weaponClass))) && (!b.skill || tierOf(b, skills) !== null)
+/** What the equipped weapon allows: its class, and the song effect names its horn can play (empty for a non-horn). */
+interface Gear {
+  weaponClass: string | null
+  songs: ReadonlySet<string>
+}
+
+/** The effect names (effect1) of the horn rows whose notes equal the weapon's note code; none for a weapon without notes. */
+export function hornSongs(weapon: Pick<Weapon, 'hornNotes'> | null, horn: readonly HornSong[] = []): ReadonlySet<string> {
+  const notes = weapon?.hornNotes
+  return new Set(notes ? horn.filter((r) => r.notes === notes).map((r) => r.effect1) : [])
+}
+
+const gearOf = (weapon: Pick<Weapon, 'class' | 'hornNotes'> | null, horn: readonly HornSong[] = []): Gear => ({
+  weaponClass: weapon?.class ?? null,
+  songs: hornSongs(weapon, horn),
+})
+
+/**
+ * A buff exists for this build: its class fits (a class-limited buff needs a weapon), a song buff's effect is played by
+ * the horn's notes, and a skill buff's skill reaches a tier.
+ */
+const isAvailable = (b: Buff, gear: Gear, skills: SkillTotals): boolean =>
+  (!b.classes || (gear.weaponClass !== null && b.classes.includes(gear.weaponClass))) &&
+  (!b.hornEffect || gear.songs.has(b.hornEffect)) &&
+  (!b.skill || tierOf(b, skills) !== null)
 
 const toggleState = (b: Buff, toggles: DamageToggles): boolean =>
   Object.hasOwn(toggles, b.id) && typeof toggles[b.id] === 'boolean' ? toggles[b.id] : (b.toggle?.default ?? true)
@@ -120,6 +147,8 @@ const toggleState = (b: Buff, toggles: DamageToggles): boolean =>
 export interface ToggleEntry {
   id: string
   label: string
+  /** The registry's short name, when it has one. */
+  short: string | null
   condition: string | null
   default: boolean
   /** The Buffs card sections the buff shows in; the same id is the same state in each. */
@@ -135,16 +164,19 @@ export function listToggles(
   skills: SkillTotals,
   registry: Registry = BUFFS,
   trees: readonly SkillTree[] = [],
+  horn: readonly HornSong[] = [],
 ): { source: BuffSource; buffs: ToggleEntry[] }[] {
   const tierName = (b: Buff): string | undefined =>
     b.skill ? activeTier(trees.find((t) => t.id === b.skill?.tree)?.tiers ?? [], skills[b.skill.tree] ?? 0)?.name : undefined
+  const gear = gearOf(weapon, horn)
   return BUFF_SOURCES.map((source) => ({
     source,
     buffs: registry
-      .filter((b) => b.source === source && b.toggle && isAvailable(b, weapon?.class ?? null, skills))
+      .filter((b) => b.source === source && b.toggle && !b.consumable && isAvailable(b, gear, skills))
       .map((b) => ({
         id: b.id,
         label: tierName(b) ?? b.label,
+        short: b.short ?? null,
         condition: b.toggle?.condition ?? null,
         default: b.toggle?.default ?? true,
         areas: buffAreas(b, registry),
@@ -153,8 +185,8 @@ export function listToggles(
 }
 
 /** The buffs in effect (available for this build and switched on) and their ids. */
-function buffsOn(weaponClass: string | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
-  const on = registry.filter((b) => isAvailable(b, weaponClass, skills) && toggleState(b, toggles))
+function buffsOn(gear: Gear, skills: SkillTotals, toggles: DamageToggles, registry: Registry) {
+  const on = registry.filter((b) => isAvailable(b, gear, skills) && toggleState(b, toggles))
   return { on, ids: new Set(on.map((b) => b.id)) }
 }
 
@@ -173,7 +205,7 @@ export interface KinsectCombo {
  * gives both, like Triple Up). Empty when no combination is active.
  */
 export function activeKinsect(weapon: Weapon | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry = BUFFS): KinsectCombo[] {
-  const { on, ids } = buffsOn(weapon?.class ?? null, skills, toggles, registry)
+  const { on, ids } = buffsOn(gearOf(weapon), skills, toggles, registry)
   const best = { rawPercent: null as { label: string; percent: number } | null, defensePercent: null as { label: string; percent: number } | null }
   for (const b of on.filter((x) => x.source === 'kinsect')) {
     for (const e of b.effects) {
@@ -206,11 +238,13 @@ interface Active {
   group: string
   element?: string
   source: BuffSource
+  /** The id of the buff the effect belongs to. */
+  buff: string
   v: number
 }
 
-function activeEffects(weaponClass: string | null, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
-  const { on, ids } = buffsOn(weaponClass, skills, toggles, registry)
+function activeEffects(gear: Gear, skills: SkillTotals, toggles: DamageToggles, registry: Registry): Active[] {
+  const { on, ids } = buffsOn(gear, skills, toggles, registry)
   const out: Active[] = []
   for (const b of on) {
     const tier = tierOf(b, skills)
@@ -218,15 +252,16 @@ function activeEffects(weaponClass: string | null, skills: SkillTotals, toggles:
       if (!needsMet(e, ids)) continue
       const mode = EFFECT_TYPES[e.type]
       if (mode === 'flag') {
-        out.push({ type: e.type, group: e.group, source: b.source, v: 1 })
+        out.push({ type: e.type, group: e.group, source: b.source, buff: b.id, v: 1 })
         continue
       }
       // A negative tier -n is the exact inverse of tier n.
-      const amount = typeof e.value === 'number' ? e.value : tier === null ? undefined : e.value?.[Math.abs(tier)]
+      const classValue = e.byClass && gear.weaponClass !== null && Object.hasOwn(e.byClass, gear.weaponClass) ? e.byClass[gear.weaponClass] : undefined
+      const amount = classValue ?? (typeof e.value === 'number' ? e.value : tier === null ? undefined : e.value?.[Math.abs(tier)])
       if (amount === undefined) continue
       const inverse = tier !== null && tier < 0
       const v = mode === 'add' ? (inverse ? -amount : amount) : inverse ? 1 / (1 + amount / 100) : 1 + amount / 100
-      out.push({ type: e.type, group: e.group, element: e.element, source: b.source, v })
+      out.push({ type: e.type, group: e.group, element: e.element, source: b.source, buff: b.id, v })
     }
   }
   return out
@@ -251,18 +286,78 @@ function combine(active: Active[], type: EffectType, element?: string): number {
   return total
 }
 
+/**
+ * MIXED groups: when the effects of one group name come from different effect types among `types` (a flat and a percent, like
+ * Adamant Seed and Adamant Pill), only one buff can apply. Each candidate buff is evaluated alone with `finalOf` (the final
+ * defense or raw) and the larger result wins; a tie goes to the first (registry order). A group of one type is left to
+ * `combine` (best wins), and so are effects of other types.
+ */
+function resolveMixedGroups(active: Active[], types: readonly EffectType[], finalOf: (list: Active[]) => number): Active[] {
+  const inScope = (e: Active) => types.includes(e.type)
+  const groups = new Map<string, Active[]>()
+  for (const e of active.filter(inScope)) groups.set(e.group, [...(groups.get(e.group) ?? []), e])
+  let out = active
+  for (const [group, members] of groups) {
+    if (new Set(members.map((m) => m.type)).size < 2) continue
+    const without = (list: Active[], keep: string) => list.filter((e) => !(inScope(e) && e.group === group && e.buff !== keep))
+    let best = members[0].buff
+    let bestValue = -Infinity
+    for (const buff of new Set(members.map((m) => m.buff))) {
+      const value = finalOf(without(out, buff))
+      if (value > bestValue) [best, bestValue] = [buff, value]
+    }
+    out = without(out, best)
+  }
+  return out
+}
+
 const hasFlag = (active: Active[], type: EffectType) => active.some((e) => e.type === type)
 
 /** Weapon base affinity in percentage points; a double-affinity weapon uses the average of its two values. */
 const baseAffinity = (w: Weapon): number =>
   w.affinityOptions ? (w.affinityOptions[0] + w.affinityOptions[1]) / 2 : (w.affinity ?? 0)
 
-export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: DamageInput, registry: Registry = BUFFS): DamageResult {
+/**
+ * The buffs that an exclusive set overwrites. For each set, the members that are available and on (more than one) are each
+ * evaluated alone, with the other members of the set removed, and the one with the highest EFR wins; a tie goes to registry
+ * order. Returns the ids of the others. (A result that is not ok cannot be compared: nothing is overwritten.)
+ */
+export function overriddenBuffs(input: DamageInput, registry: Registry = BUFFS): string[] {
+  const gear = gearOf(input.weapon, input.horn)
+  let rest = registry
+  const lost: string[] = []
+  for (const set of new Set(registry.flatMap((b) => b.exclusiveSet ?? []))) {
+    const members = rest.filter((b) => b.exclusiveSet === set && isAvailable(b, gear, input.skills) && toggleState(b, input.toggles))
+    if (members.length < 2) continue
+    let best = members[0]
+    let bestEfr = -Infinity
+    for (const m of members) {
+      const r = damageOf(input, rest.filter((b) => b.exclusiveSet !== set || b.id === m.id))
+      if (!r.ok) return lost
+      if (r.efrTrue > bestEfr) [best, bestEfr] = [m, r.efrTrue]
+    }
+    const out = members.filter((m) => m !== best).map((m) => m.id)
+    lost.push(...out)
+    rest = rest.filter((b) => !out.includes(b.id))
+  }
+  return lost
+}
+
+export function calculateDamage(input: DamageInput, registry: Registry = BUFFS): DamageResult {
+  const out = overriddenBuffs(input, registry)
+  return damageOf(input, out.length === 0 ? registry : registry.filter((b) => !out.includes(b.id)))
+}
+
+function damageOf({ weapon, skills, toggles, sharpnessColor, horn }: DamageInput, registry: Registry): DamageResult {
   const r0 = trueRaw(weapon)
   if (r0 === null) return { ok: false, reason: 'Unknown weapon class.', trueRaw: null }
   if (hunterTypeOfClass(weapon.class) !== 'blade') return { ok: false, reason: 'Gunner damage is not modeled yet.', trueRaw: r0 }
 
-  const active = activeEffects(weapon.class, skills, toggles, registry)
+  const active = resolveMixedGroups(
+    activeEffects(gearOf(weapon, horn), skills, toggles, registry),
+    ['rawPercent', 'rawFlat'],
+    (list) => r0 * combine(list, 'rawPercent') + combine(list, 'rawFlat'),
+  )
 
   const bar = hasFlag(active, 'sharpnessPlus') ? 'plus' : 'base'
   const points = weapon.sharpness?.[bar]
@@ -278,6 +373,9 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
   const affinity = Math.min(100, Math.max(-100, baseAffinity(weapon) + combine(active, 'affinityAdd')))
   const critFactor = 1 + (T.CRIT_BONUS * affinity) / 100 // negative affinity: 1 - 0.25 * |A|
 
+  // Elemental Crit / Status Crit: 1 + max(A, 0) * (m - 1), the last multiplier of an instance; m is 1 while the skill is off.
+  const instanceCrit = (type: 'elementCrit' | 'statusCrit') => 1 + (Math.max(affinity, 0) / 100) * (combine(active, type) - 1)
+
   const songRaw = combine(active, 'songRaw')
   const efrTrue = rawBeforeSong * songRaw * T.SHARPNESS_RAW[selected] * critFactor
 
@@ -290,14 +388,17 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
   const instances = slots.flatMap(([slot, e]): InstanceResult[] => {
     if (!e) return []
     if (T.STATUS_TYPES.includes(e.type)) {
-      // A status is touched by statusPercent only: no sharpness, songs or element skills.
-      return [{ kind: 'status', slot, type: e.type, shownBase: e.value, effectiveShown: e.value * combine(active, 'statusPercent') }]
+      // A status takes statusPercent, the Status Attack Boost song and Status Crit: no sharpness, element skills or other songs.
+      const critFactor = instanceCrit('statusCrit')
+      const effectiveShown = e.value * combine(active, 'statusPercent') * combine(active, 'songStatus') * critFactor
+      return [{ kind: 'status', slot, type: e.type, shownBase: e.value, effectiveShown, critFactor }]
     }
     if (!T.ELEMENT_TYPES.includes(e.type)) return []
     // ASSUMPTION: element damage never goes below 0.
     const pre = Math.max(0, e.value * combine(active, 'elementPercent') * combine(active, 'elementMult', e.type) + combine(active, 'elementFlat', e.type))
-    const effectiveShown = pre * combine(active, 'songElement') * T.SHARPNESS_ELEMENT[selected]
-    return [{ kind: 'element', slot, type: e.type, shownBase: e.value, effectiveShown }]
+    const critFactor = instanceCrit('elementCrit')
+    const effectiveShown = pre * combine(active, 'songElement') * T.SHARPNESS_ELEMENT[selected] * critFactor
+    return [{ kind: 'element', slot, type: e.type, shownBase: e.value, effectiveShown, critFactor }]
   })
 
   return {
@@ -318,8 +419,12 @@ export function calculateDamage({ weapon, skills, toggles, sharpnessColor }: Dam
 export interface DefenseInput {
   /** Armor defense plus the weapon's defense bonus. */
   base: number
-  /** The equipped weapon's class, or null: songs and kinsect buffs need a weapon. */
+  /** The equipped weapon's class, or null: kinsect buffs need a weapon. */
   weaponClass: string | null
+  /** The equipped horn's note code (null for any other weapon); with `horn` it decides which songs exist. */
+  hornNotes?: string | null
+  /** The horn_melodies rows. Default: none, so no song is available. */
+  horn?: readonly HornSong[]
   skills: SkillTotals
   toggles: DamageToggles
 }
@@ -340,8 +445,12 @@ export interface DefenseResult {
 }
 
 /** pre = base * percent groups + flat groups; total = pre * song. Resistances are not touched. */
-export function calculateDefense({ base, weaponClass, skills, toggles }: DefenseInput, registry: Registry = BUFFS): DefenseResult {
-  const active = activeEffects(weaponClass, skills, toggles, registry)
+export function calculateDefense({ base, weaponClass, hornNotes = null, horn, skills, toggles }: DefenseInput, registry: Registry = BUFFS): DefenseResult {
+  const all = activeEffects(gearOf(weaponClass === null ? null : { class: weaponClass, hornNotes }, horn), skills, toggles, registry)
+  // Immunity to Defense Down (Iron Wall, Iron Skin): negative defense percent and flat values are ignored.
+  const immune = hasFlag(all, 'defenseDownImmunity')
+  const unhurt = immune ? all.filter((e) => !((e.type === 'defenseFlat' && e.v < 0) || (e.type === 'defensePercent' && e.v < 1))) : all
+  const active = resolveMixedGroups(unhurt, ['defensePercent', 'defenseFlat'], (list) => base * combine(list, 'defensePercent') + combine(list, 'defenseFlat'))
   const percentFactor = combine(active, 'defensePercent')
   const flatTotal = combine(active, 'defenseFlat')
   const songFactor = combine(active, 'songDefense')
@@ -353,6 +462,6 @@ export function calculateDefense({ base, weaponClass, skills, toggles }: Defense
     preSong,
     songFactor,
     total: preSong * songFactor,
-    fromSkills: active.some((e) => e.source === 'skill' && EFFECT_AREA[e.type] === 'defense'),
+    fromSkills: active.some((e) => e.source === 'skill' && EFFECT_AREA[e.type] === 'defense' && EFFECT_TYPES[e.type] !== 'flag'),
   }
 }

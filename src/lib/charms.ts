@@ -7,7 +7,7 @@ export const STORAGE_VERSION = 1
 export const MAX_RAW_BYTES = 200 * 1024
 export const MAX_CHARMS = 100
 
-// Sanity bounds, NOT confirmed game rules. CHARM_POINTS_LIMIT is the owner's guess at a sane limit for the points
+// Sanity bounds, NOT confirmed game rules. CHARM_POINTS_LIMIT is an assumption (a guess at a sane limit) for the points
 // of one skill on a charm; the real maximum is unverified. Storage tolerates up to 8 skills per charm, the editor makes 2.
 export const CHARM_POINTS_LIMIT = 20
 const MAX_SKILL_ENTRIES = 8

@@ -39,3 +39,7 @@ export function efeSummary(r: DamageResult | null): string {
   if (!r?.ok || r.instances.length === 0) return DASH
   return r.instances.map((i) => (i.kind === 'status' ? `Status ${formatDecimal(i.effectiveShown)}` : formatDecimal(i.effectiveShown))).join(' / ')
 }
+
+/** "Elemental Crit x1.06" for an instance the crit skills changed; null when its crit factor is 1. */
+export const critText = (i: Pick<InstanceResult, 'kind' | 'critFactor'>): string | null =>
+  i.critFactor === 1 ? null : `${i.kind === 'status' ? 'Status Crit' : 'Elemental Crit'} ×${formatFactor(i.critFactor)}`

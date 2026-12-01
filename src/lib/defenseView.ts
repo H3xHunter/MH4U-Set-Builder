@@ -8,7 +8,7 @@ import { formatSigned } from './skillBar'
 export { formatSigned }
 
 /**
- * Damage taken = 80 / (80 + defense); reduction = 1 - taken. Formula supplied by Hex, NOT verified by us.
+ * Damage taken = 80 / (80 + defense); reduction = 1 - taken. Formula taken from in-game knowledge and NOT verified (`assumption`).
  * Returns a fraction, or null when 80 + defense <= 0 (the formula breaks down there).
  */
 export function damageReduction(defense: number): number | null {

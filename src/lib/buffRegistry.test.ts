@@ -35,7 +35,7 @@ describe('registry integrity', () => {
   it('skill values: only listed tiers, a negative tier has its positive value, and every tier gets some value', () => {
     for (const b of BUFFS.filter((x) => x.skill)) {
       const tiers = b.skill?.tiers ?? []
-      const valued = b.effects.filter((x) => EFFECT_TYPES[x.type] !== 'flag')
+      const valued = b.effects.filter((x) => EFFECT_TYPES[x.type] !== 'flag' && !x.byClass) // byClass effects: see skillBuffs.test.ts
       for (const e of valued) {
         expect(typeof e.value, `${b.id} ${e.type}`).toBe('object')
         const values = e.value as Record<number, number>
@@ -86,7 +86,7 @@ describe('registry integrity', () => {
     })
   })
 
-  it('the skills the registry names are the ones the owner meant', () => {
+  it('the skills the registry names are the intended ones', () => {
     const name = (id: string) => trees.get(BUFFS.find((b) => b.id === id)?.skill?.tree ?? -1)?.name
     expect(
       ['skill:attack', 'skill:edgemaster', 'skill:challenger', 'skill:expert', 'skill:brutality', 'skill:elemental', 'skill:amplify', 'skill:arcana', 'skill:awaken', 'skill:handicraft', 'skill:tenderizer', 'skill:status'].map(name),
@@ -103,7 +103,10 @@ describe('registry integrity', () => {
       'song:attack-l': true,
       'kinsect:orange': true,
     })
-    const OFF = ['skill:adrenaline', 'skill:fortify-1', 'skill:fortify-2', 'skill:dirty-fencer-1', 'skill:dirty-fencer-2']
+    const OFF = [
+      'skill:adrenaline', 'skill:fortify-1', 'skill:fortify-2', 'skill:dirty-fencer-1', 'skill:dirty-fencer-2',
+      'skill:punishing-draw', 'skill:sheath-control', 'skill:critical-draw', 'skill:wrath-awoken', 'skill:latent-power',
+    ]
     for (const b of BUFFS.filter((x) => x.skill)) expect(DEFAULT_TOGGLES[b.id], b.id).toBe(!OFF.includes(b.id))
     expect(Object.keys(DEFAULT_TOGGLES)).not.toContain('kinsect:triple')
     expect(DEFAULT_TOGGLES).toEqual(defaultToggles())
@@ -189,16 +192,17 @@ describe('listToggles', () => {
     expect(listToggles(gs, { 26: 9 }).map((g) => g.source)).toEqual(['item'])
     const withChallenger = listToggles(gs, { 26: 10 })
     expect(withChallenger.map((g) => g.source)).toEqual(['skill', 'item'])
-    expect(withChallenger[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger', condition: 'raged monster', default: true, areas: ['attack'] }])
+    expect(withChallenger[0].buffs).toEqual([{ id: 'skill:challenger', label: 'Challenger', short: null, condition: 'raged monster', default: true, areas: ['attack'] }])
     expect(withChallenger[1].buffs.map((b) => b.default)).toEqual([true, true, true, true])
   })
 
-  it('Hunting Horn: items and the four songs', () => {
+  it('Hunting Horn: items and the songs its notes can play (Rinforzato 5984, PBR: attack L and defense L)', () => {
     const h = real(5984)
-    expect(listToggles(h, {}).map((g) => [g.source, ids(g)])).toEqual([
+    expect(listToggles(h, {}, BUFFS, [], data.horn).map((g) => [g.source, ids(g)])).toEqual([
       ['item', ITEMS],
-      ['song', ['song:attack-s', 'song:attack-l', 'song:affinity', 'song:element']],
+      ['song', ['song:attack-l', 'song:defense-l']],
     ])
+    expect(listToggles(h, {}).map((g) => g.source)).toEqual(['item']) // no horn rows: no song
   })
 
   it('Insect Glaive: items and the three kinsect toggles, not the hidden combinations', () => {
@@ -216,7 +220,7 @@ describe('listToggles', () => {
   })
 
   it('every entry says which sections it shows in', () => {
-    const all = listToggles(real(5984), { 32: 20, 46: 15, 96: 10, 139: 10, 31: 20 }).flatMap((g) => g.buffs)
+    const all = listToggles(real(6082), { 32: 20, 46: 15, 96: 10, 139: 10, 31: 20 }, BUFFS, [], data.horn).flatMap((g) => g.buffs) // POB
     const areas = Object.fromEntries(all.map((b) => [b.id, b.areas]))
     expect(areas['skill:defense']).toEqual(['defense'])
     expect(areas['skill:attack']).toEqual(['attack'])
@@ -225,8 +229,11 @@ describe('listToggles', () => {
     expect(areas['skill:dirty-fencer-2']).toEqual(['attack'])
     expect(areas['item:powercharm']).toEqual(['attack'])
     expect(areas['item:armorcharm']).toEqual(['defense'])
-    expect(areas['song:attack-s']).toEqual(['attack', 'defense'])
-    expect(areas['song:affinity']).toEqual(['attack'])
+    expect(areas['song:attack-defense-s']).toEqual(['attack', 'defense'])
+    expect(areas['song:defense-l']).toEqual(['defense'])
+    expect(areas['song:attack-l']).toBeUndefined() // POB cannot play it
+    expect(buffAreas(BUFFS.find((b) => b.id === 'song:attack-l') as Buff)).toEqual(['attack'])
+    expect(buffAreas(BUFFS.find((b) => b.id === 'song:affinity') as Buff)).toEqual(['attack'])
   })
 })
 
