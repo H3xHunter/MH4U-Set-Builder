@@ -204,6 +204,29 @@ Display and picker logic only: no damage number and no song buff changes. The co
   filter is on the tree is shown unfolded (like a name search), and it combines with the name search and "Final forms only".
   If nothing matches the list says "No horns play this effect". The filter is session-only and not part of the saved build.
 
+## Weapon picker filters
+
+Display and picker logic only: no damage number changes (phial and shelling damage stay excluded). The code is
+`src/lib/weaponFilters.ts` and `WeaponPicker.tsx`; no data file or converter change, because `weapons.json` already has the
+values in `extra.phial` and `extra.shellingType` (every weapon of these classes has exactly one).
+
+- **One mechanism:** `filterFor(class, horn rows, the class's weapons)` returns a label, the text of the default option, the
+  options, a `matches(weapon, value)` predicate and the two messages, or nothing for a class without a filter. The picker shows a
+  native select for it in the class view.
+- **Filters:**
+  - Hunting Horn: "Plays song effect" ("Any song"), see the horn section above.
+  - Switch Axe and Charge Blade: "Phial type" ("Any phial"), the distinct `phial` values as the data gives them, sorted by text
+    (Switch Axe: Dragon 12, Element 49, Exhaust 11, Paralysis 10, Poison 5, Power 69; Charge Blade: Element 30, Impact 70).
+  - Gunlance: "Shelling" ("Any shelling"), the distinct `shellingType` values as the data gives them ("Long 3", "Normal 1",
+    "Wide 5"), sorted by type and then by numeric level (15 values, three types by levels 1 to 5, 180 weapons).
+- **Behavior (all filters alike):** matching weapons show normally, their ancestors up to the root are shown muted, everything
+  else is hidden. The tree is unfolded while a filter is on, as for a name search, and the filter combines with the name search and
+  "Final forms only". If nothing matches the list says "No weapons match" (horns keep "No horns play this effect"). The choice is
+  session-only, is not saved with the build, and goes back to "Any" when you leave the class.
+- **Row value:** the second (stats) line of a Switch Axe, Charge Blade or Gunlance row ends its stats with "Phial Power" or
+  "Shelling Long 3" (plain text from the data, subject to the same wrapping as the other stats). Other classes show nothing. A
+  weapon without a value would show nothing; the data has none.
+
 ## Consumables
 
 **Source of every value: in-game.** A consumable is a registry entry with `consumable` (the selector's optgroup label) and a toggle
