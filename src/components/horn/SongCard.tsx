@@ -3,12 +3,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { displayHeading } from '@/components/layout/Section'
 import type { HornSong } from '@/data/types'
 import { isBackdropClose, isOwnDialogEvent } from '@/lib/backdrop'
-import { countedIn, notesLabel, songsForNotes } from '@/lib/hornNotes'
+import { countedIn, named, notesLabel, songsForNotes } from '@/lib/hornNotes'
 import { cn } from '@/lib/utils'
 import { NoteCircles } from './NoteCircles'
-
-/** The data writes "N/A" where an effect has no value. */
-const hasValue = (s: string) => s !== '' && s !== 'N/A'
 
 function SongRow({ song }: { song: HornSong }) {
   const counted = countedIn(song.effect1)
@@ -21,7 +18,7 @@ function SongRow({ song }: { song: HornSong }) {
         )}
       </div>
       <p>{song.effect1}</p>
-      {hasValue(song.effect2) && <p className="text-muted-foreground">{song.effect2}</p>}
+      {named(song.effect2) && <p className="text-muted-foreground">{song.effect2}</p>}
       <p className="text-xs text-muted-foreground">
         {`Duration ${song.duration}`}
         <span aria-hidden="true"> · </span>
@@ -111,12 +108,11 @@ export function SongCard({
 /**
  * The notes of a horn as a button that opens its song card. It is its own button (never the row's), and clicks inside it, or
  * inside the card, stop here so a parent row is not selected. The open state is session-only.
- * `className` styles the wrapper (default "inline-flex"), e.g. to show it at one width only.
  */
-export function NotesButton({ weaponName, notes, rows, className }: { weaponName: string; notes: string; rows: readonly HornSong[]; className?: string }) {
+export function NotesButton({ weaponName, notes, rows }: { weaponName: string; notes: string; rows: readonly HornSong[] }) {
   const [open, setOpen] = useState(false)
   return (
-    <span className={className ?? 'inline-flex'} onClick={(e) => e.stopPropagation()}>
+    <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
         aria-label={`Notes ${notesLabel(notes)}: show songs`}

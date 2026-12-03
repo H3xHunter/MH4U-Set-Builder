@@ -5,8 +5,8 @@ import { deriveDamage, deriveDefense, skillTotals } from './damage'
 import type { DerivedBuild } from './derive'
 
 /*
- * Session-only damage controls: toggle overrides over the registry defaults, and the chosen sharpness color.
- * Pure functions on a plain object; nothing is stored anywhere (persistence comes later, by buff id).
+ * Damage controls: toggle overrides over the registry defaults, and the chosen sharpness color.
+ * Pure functions on a plain object; the overrides and the added list are saved with the build by persistBuild.ts (by buff id); the sharpness color is not.
  */
 export interface DamageControls {
   /** Only the ids whose state differs from the registry default. */

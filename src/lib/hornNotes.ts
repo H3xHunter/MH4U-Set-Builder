@@ -22,7 +22,7 @@ export const notesLabel = (notes: string): string => [...notes].map(noteName).jo
 export const songsForNotes = (rows: readonly HornSong[], notes: string): HornSong[] => rows.filter((r) => r.notes === notes)
 
 /** The data writes "N/A" where a column has no value. */
-const named = (s: string) => s !== '' && s !== 'N/A'
+export const named = (s: string) => s !== '' && s !== 'N/A'
 
 /** Every distinct effect name in effect1 and effect2 (exact strings, no empty or "N/A"), sorted alphabetically. */
 export const distinctEffects = (rows: readonly HornSong[]): string[] =>
@@ -44,26 +44,4 @@ export function countedIn(effect1: string): ('damage' | 'defense')[] {
   if (!Object.hasOwn(SONG_BUFF_BY_EFFECT, effect1)) return []
   const buff = BUFFS.find((b) => b.id === SONG_BUFF_BY_EFFECT[effect1])
   return buff ? buffAreas(buff).map((a) => (a === 'attack' ? 'damage' : 'defense')) : []
-}
-
-export interface TreeNode {
-  id: number
-  parentId: number | null
-}
-
-/**
- * The nodes to show for a filter: every node the predicate accepts plus all of their ancestors up to the root.
- * `ancestorOnly` are the shown nodes that do not match themselves. A parent outside `nodes` ends the walk.
- */
-export function visibleWithAncestors(
-  nodes: readonly TreeNode[],
-  predicate: (id: number) => boolean,
-): { visible: Set<number>; ancestorOnly: Set<number> } {
-  const parentOf = new Map(nodes.map((n) => [n.id, n.parentId]))
-  const matched = new Set(nodes.filter((n) => predicate(n.id)).map((n) => n.id))
-  const visible = new Set(matched)
-  for (const id of matched) {
-    for (let p = parentOf.get(id) ?? null; p !== null && parentOf.has(p) && !visible.has(p); p = parentOf.get(p) ?? null) visible.add(p)
-  }
-  return { visible, ancestorOnly: new Set([...visible].filter((id) => !matched.has(id))) }
 }

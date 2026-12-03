@@ -45,7 +45,7 @@ A buff: `id`, `label`, `source` (`skill`, `item`, `song`, `kinsect`), availabili
   general rule of the group resolver (`resolveMixedGroups` in damage.ts), not a special case. Groups of one type keep the rule below.
 - **Groups:** inside a group (per effect type) the best positive value wins and the worst negative one still applies on top.
   Then add types sum their groups and mult types multiply them.
-- **Ids are a storage format** (toggle states will be saved by id): they match `/^[a-z0-9:_.-]{1,64}$/` and must never be
+- **Ids are a storage format** (toggle states are saved by id, see `docs/persistence.md`): they match `/^[a-z0-9:_.-]{1,64}$/` and must never be
   renamed or reused.
 
 ### Effect types, in formula order
@@ -84,7 +84,7 @@ and never throws.
 
 ## The cards
 
-Session-only state (toggle overrides over the registry defaults, the chosen sharpness color, and the list of added consumables); nothing is stored yet.
+The toggle overrides over the registry defaults and the list of added consumables are saved with the build (see `docs/persistence.md`). The chosen sharpness color is the only session-only item here.
 The chosen sharpness color is dropped whenever the equipped weapon changes (including to no weapon), so returning to a
 weapon shows the top color again; toggle overrides are kept. It also falls back to the top color for good if the active bar
 no longer has it (Handicraft switched off).
@@ -232,9 +232,9 @@ values in `extra.phial` and `extra.shellingType` (every weapon of these classes 
 **Source of every value: in-game.** A consumable is a registry entry with `consumable` (the selector's optgroup label) and a toggle
 that defaults to off. It is not one of the always-present chips: the player adds it from the "Add item" selector in the Attack
 or Defense section (the selector lists only that section's items that are not added yet). Adding sets its toggle on and shows
-a chip with a remove button; removing deletes the chip and its toggle. The added list is session-only controls state (not
+a chip with a remove button; removing deletes the chip and its toggle. The added list is saved with the build (and is not
 cleared when the weapon changes, validated: known consumable ids only, no duplicates, at most as many as there are
-consumables; `parseAddedItems` is the validating parse for future persistence). "Reset buffs" puts every toggle back to its default (off, for a consumable)
+consumables; `parseAddedItems` is the validating parse used when loading a saved build, in `persistBuild.ts`). "Reset buffs" puts every toggle back to its default (off, for a consumable)
 and keeps the added chips. `calculateDamage` and `calculateDefense` only look at the toggles.
 
 | Item (DB name) | Effect | Group |

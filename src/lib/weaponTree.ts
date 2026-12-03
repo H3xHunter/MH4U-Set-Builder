@@ -107,17 +107,16 @@ export function visibleRows(tree: WeaponTree, { collapsed, query, finalOnly }: V
   }
 
   if (q !== '') {
-    const parentOf = new Map(tree.rows.map((r) => [r.weapon.id, r.parentId]))
-    const matched = new Set(tree.rows.filter((r) => matches(r.weapon, q)).map((r) => r.weapon.id))
-    const included = new Set(matched)
-    for (const id of matched) {
-      for (let p = parentOf.get(id) ?? null; p !== null && !included.has(p); p = parentOf.get(p) ?? null) included.add(p)
-    }
+    const nameMatches = new Set(tree.rows.filter((r) => matches(r.weapon, q)).map((r) => r.weapon.id))
+    const { visible: included, ancestorOnly } = visibleWithAncestors(
+      tree.rows.map((r) => ({ id: r.weapon.id, parentId: r.parentId })),
+      (id) => nameMatches.has(id),
+    )
     const hasShownChild = new Set<number>()
     for (const r of tree.rows) if (included.has(r.weapon.id) && r.parentId !== null) hasShownChild.add(r.parentId)
     return tree.rows
       .filter((r) => included.has(r.weapon.id))
-      .map((r) => ({ ...r, context: !matched.has(r.weapon.id), expanded: hasShownChild.has(r.weapon.id) }))
+      .map((r) => ({ ...r, context: ancestorOnly.has(r.weapon.id), expanded: hasShownChild.has(r.weapon.id) }))
   }
 
   const out: VisibleRow[] = []
@@ -144,4 +143,26 @@ export function ancestorIds(tree: WeaponTree, id: number): number[] {
   const out: number[] = []
   for (let p = parentOf.get(id) ?? null; p !== null; p = parentOf.get(p) ?? null) out.push(p)
   return out
+}
+
+export interface TreeNode {
+  id: number
+  parentId: number | null
+}
+
+/**
+ * The nodes to show for a filter: every node the predicate accepts plus all of their ancestors up to the root.
+ * `ancestorOnly` are the shown nodes that do not match themselves. A parent outside `nodes` ends the walk.
+ */
+export function visibleWithAncestors(
+  nodes: readonly TreeNode[],
+  predicate: (id: number) => boolean,
+): { visible: Set<number>; ancestorOnly: Set<number> } {
+  const parentOf = new Map(nodes.map((n) => [n.id, n.parentId]))
+  const matched = new Set(nodes.filter((n) => predicate(n.id)).map((n) => n.id))
+  const visible = new Set(matched)
+  for (const id of matched) {
+    for (let p = parentOf.get(id) ?? null; p !== null && parentOf.has(p) && !visible.has(p); p = parentOf.get(p) ?? null) visible.add(p)
+  }
+  return { visible, ancestorOnly: new Set([...visible].filter((id) => !matched.has(id))) }
 }
