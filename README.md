@@ -17,9 +17,9 @@ No download, no account, no install. Everything runs in your browser.
 - Defense, damage reduction and elemental resistances, with a normal/max armor level toggle
 - Materials for your armor and weapon, and where each material comes from
 - Torso Up handled correctly
-- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs (the ones the equipped horn's notes can play), consumables you add from a selector (drugs, seeds, pills, meal bonuses) and kinsect combinations, a true raw column in the weapon picker, and for Hunting Horns the notes as colored circles, a card with all the songs of a horn, and a picker filter for horns that play a song effect
+- Effective raw and effective element/status for blademaster weapons, with a Buffs card of toggleable skills, items, horn songs (the ones the equipped horn's notes can play), consumables you add from a selector (drugs, seeds, pills, meal bonuses) and kinsect combinations, a true raw column in the weapon picker, for Hunting Horns the notes as colored circles, a card with all the songs of a horn, and a picker filter for horns that play a song effect, and phial or shelling filters for Switch Axe, Charge Blade and Gunlance
 - Defense buffs (Defense skill, Adrenaline, Wrath Awoken, Iron Wall, Iron Skin (immunity to Defense Down), Fortify, Armorskin and meal bonuses, Armorcharm and Armortalon, horn songs, kinsect) that change the defense total and damage reduction
-- Planned: gunner damage and saving your buff choices
+- Planned: gunner damage
 
 This is a theorycrafting tool. It does not search for or optimize sets. Find a set you like with any set searcher, then recreate and tweak it here.
 
@@ -78,7 +78,7 @@ The output format is documented in [docs/data-format.md](docs/data-format.md).
 
 ### Security notes
 
-- All data is validated at load time, and stored charms are treated as untrusted input.
+- All data is validated at load time, and stored charms and the saved build are treated as untrusted input and validated when loaded; a saved build with any invalid part is discarded.
 - Nothing from the data or from the user is ever inserted into the page as HTML.
 - Runtime dependencies are kept minimal and pinned to exact versions. A strict Content Security Policy is applied at build time.
 - `package.json` pins `cross-spawn` to 7.1.2 with an exact `overrides` entry because of GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f (Windows only; dev-only, reached through ESLint, not part of the built site). Remove the override once ESLint's own `cross-spawn` range requires 7.1.2 or later.
