@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
-import { buildWeaponTree } from './weaponTree'
-import { countedIn, distinctEffects, effectsByNotes, notesLabel, noteName, songsForNotes, visibleWithAncestors } from './hornNotes'
+import { countedIn, distinctEffects, effectsByNotes, notesLabel, noteName, songsForNotes } from './hornNotes'
 
 const data = loadRealData()
 const rows = data.horn
@@ -68,55 +67,6 @@ describe('effectsByNotes', () => {
     expect(by.get('PBR')?.has('Attack Boost (L)')).toBe(true)
     expect(by.get('PBR')?.has('Attack Boost Bonus')).toBe(true)
     expect(by.get('PBR')?.has('N/A')).toBe(false)
-  })
-})
-
-describe('visibleWithAncestors', () => {
-  // A has children B and D; B has child C.
-  const nodes = [
-    { id: 1, parentId: null }, // A
-    { id: 2, parentId: 1 }, // B
-    { id: 3, parentId: 2 }, // C
-    { id: 4, parentId: 1 }, // D
-  ]
-  it('a match on C shows A, B and C; A and B are ancestor-only; D is hidden', () => {
-    const r = visibleWithAncestors(nodes, (id) => id === 3)
-    expect([...r.visible].sort()).toEqual([1, 2, 3])
-    expect([...r.ancestorOnly].sort()).toEqual([1, 2])
-  })
-  it('matches on B and C: A is ancestor-only, B and C are matches', () => {
-    const r = visibleWithAncestors(nodes, (id) => id === 2 || id === 3)
-    expect([...r.visible].sort()).toEqual([1, 2, 3])
-    expect([...r.ancestorOnly]).toEqual([1])
-  })
-  it('no match shows nothing', () => {
-    const r = visibleWithAncestors(nodes, () => false)
-    expect(r.visible.size).toBe(0)
-    expect(r.ancestorOnly.size).toBe(0)
-  })
-  it('a parent outside the nodes ends the walk', () => {
-    const r = visibleWithAncestors([{ id: 5, parentId: 99 }], () => true)
-    expect([...r.visible]).toEqual([5])
-  })
-
-  it('real Hunting Horn tree, filter "Attack Boost (L)": every visible node is a match or an ancestor of one, none has a hidden parent', () => {
-    const by = effectsByNotes(rows)
-    const tree = buildWeaponTree(hornWeapons)
-    const byId = new Map(hornWeapons.map((w) => [w.id, w]))
-    const match = (id: number) => by.get(byId.get(id)?.hornNotes ?? '')?.has('Attack Boost (L)') === true
-    const { visible, ancestorOnly } = visibleWithAncestors(tree.rows.map((r) => ({ id: r.weapon.id, parentId: r.parentId })), match)
-    expect(visible.size).toBeGreaterThan(0)
-    const parentOf = new Map(tree.rows.map((r) => [r.weapon.id, r.parentId]))
-    for (const id of visible) {
-      const p = parentOf.get(id) ?? null
-      if (p !== null && parentOf.has(p)) expect(visible.has(p)).toBe(true)
-      if (ancestorOnly.has(id)) {
-        expect(match(id)).toBe(false)
-        expect(tree.rows.some((r) => r.parentId === id && visible.has(r.weapon.id))).toBe(true) // has a visible child, so it is on a path to a match
-      } else expect(match(id)).toBe(true)
-    }
-    // Horns with the notes PBR, PCR, PGR, POR play Attack Boost (L); every one of them is shown.
-    for (const w of hornWeapons) if (['PBR', 'PCR', 'PGR', 'POR'].includes(w.hornNotes!)) expect(visible.has(w.id)).toBe(true)
   })
 })
 

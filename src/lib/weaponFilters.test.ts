@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
-import { visibleWithAncestors } from './hornNotes'
 import { byShelling, filterFor, traitOf } from './weaponFilters'
-import { buildWeaponTree } from './weaponTree'
+import { buildWeaponTree, visibleWithAncestors } from './weaponTree'
 
 const data = loadRealData()
 const of = (cls: string) => data.weapons.filter((w) => w.class === cls)

@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/Modal'
 import type { GameData, HornSong, Weapon } from '@/data/types'
 import { trueRaw } from '@/lib/damage'
-import { visibleWithAncestors } from '@/lib/hornNotes'
 import { filterFor, traitOf } from '@/lib/weaponFilters'
 import { rarityTextColor } from '@/lib/rarity'
 import { cn } from '@/lib/utils'
@@ -23,6 +22,7 @@ import {
   flatTree,
   hasFinalForms,
   visibleRows,
+  visibleWithAncestors,
   type VisibleRow,
 } from '@/lib/weaponTree'
 import type { WeaponSelection } from '@/state/build'
@@ -264,21 +264,21 @@ function ClassList({
   // A class filter (horns by song effect, phial type, shelling): matching weapons and their ancestors stay, the rest is hidden.
   // The choice lives here, so it resets to "any" when the class is left.
   const filter = useMemo(() => filterFor(cls, horn, weapons), [cls, horn, weapons])
-  const [effect, setEffect] = useState('')
-  const effectFilter = filter !== null && effect !== ''
+  const [filterValue, setFilterValue] = useState('')
+  const filterOn = filter !== null && filterValue !== ''
   const { tree, ancestorOnly } = useMemo(() => {
-    if (!effectFilter || !filter) return { tree: fullTree, ancestorOnly: new Set<number>() }
+    if (!filterOn || !filter) return { tree: fullTree, ancestorOnly: new Set<number>() }
     const { visible, ancestorOnly } = visibleWithAncestors(
       fullTree.rows.map((r) => ({ id: r.weapon.id, parentId: r.parentId })),
       (id) => {
         const w = allById.get(id)
-        return !!w && filter.matches(w, effect)
+        return !!w && filter.matches(w, filterValue)
       },
     )
     const rows = fullTree.rows.filter((r) => visible.has(r.weapon.id))
     const parents = new Set(rows.map((r) => r.parentId))
     return { tree: { ...fullTree, rows: rows.map((r) => ({ ...r, hasChildren: parents.has(r.weapon.id) })) }, ancestorOnly }
-  }, [fullTree, effectFilter, filter, effect, allById])
+  }, [fullTree, filterOn, filter, filterValue, allById])
   const broken = tree.issues.some((i) => i.kind === 'cycle')
   const hasFinal = useMemo(() => hasFinalForms(weapons), [weapons])
   const matchCount = tree.rows.length - ancestorOnly.size
@@ -293,8 +293,8 @@ function ClassList({
   })
   const [activeId, setActiveId] = useState<number | null>(equippedId)
 
-  const rows = useMemo(() => visibleRows(tree, { collapsed: effectFilter ? NO_FOLDS : collapsed, query, finalOnly: finalOnly && hasFinal }), [tree, collapsed, query, finalOnly, hasFinal, effectFilter])
-  const foldable = query.trim() === '' && !(finalOnly && hasFinal) && !effectFilter
+  const rows = useMemo(() => visibleRows(tree, { collapsed: filterOn ? NO_FOLDS : collapsed, query, finalOnly: finalOnly && hasFinal }), [tree, collapsed, query, finalOnly, hasFinal, filterOn])
+  const foldable = query.trim() === '' && !(finalOnly && hasFinal) && !filterOn
   const found = rows.findIndex((r) => r.weapon.id === activeId)
   const active = found >= 0 ? found : rows.length > 0 ? 0 : -1
   const activeWeapon = active >= 0 ? rows[active].weapon : null
@@ -396,7 +396,7 @@ function ClassList({
             </span>
           )}
           {filter && (
-            <select aria-label={filter.label} value={effect} onChange={(e) => setEffect(e.target.value)} className={cn(selectClass, 'w-auto max-w-full')}>
+            <select aria-label={filter.label} value={filterValue} onChange={(e) => setFilterValue(e.target.value)} className={cn(selectClass, 'w-auto max-w-full')}>
               <option value="">{filter.any}</option>
               {filter.options.map((name) => (
                 <option key={name} value={name}>
@@ -423,11 +423,11 @@ function ClassList({
         )}
       </div>
       <p className="px-4 py-2 text-xs text-muted-foreground" aria-live="polite">
-        {effectFilter && filter && rows.length === 0
+        {filterOn && filter && rows.length === 0
           ? filter.empty
           : q !== ''
             ? `${rows.filter((r) => !r.context && !ancestorOnly.has(r.weapon.id)).length} matches for '${q}'`
-            : effectFilter && filter
+            : filterOn && filter
               ? filter.count(matchCount)
               : `${rows.length} ${rows.length === 1 ? 'weapon' : 'weapons'}`}
       </p>
