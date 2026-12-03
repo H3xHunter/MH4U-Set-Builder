@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { loadRealData } from '@/data/real-data-fixture'
 import type { Weapon } from '@/data/types'
 import { trueRaw } from '@/lib/damage'
-import { depthIndent, WeaponRow } from './WeaponPicker'
+import { depthIndent, WeaponPicker, WeaponRow } from './WeaponPicker'
 
 const data = loadRealData()
 const real = (id: number): Weapon => {
@@ -139,5 +139,49 @@ describe('weapon picker: tree indent', () => {
     expect(css).toMatch(/--tree-indent:\s*16px;/)
     expect(css).toMatch(/@media \(min-width: 48rem\) \{\s*:root \{\s*--tree-indent:\s*20px;/)
     expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*:root \{\s*--tree-indent:\s*24px;/)
+  })
+})
+
+describe('weapon picker: class filters and the value on a row', () => {
+  const firstOf = (cls: string) => data.weapons.find((w) => w.class === cls)!
+  const picker = (w: Weapon) =>
+    renderToStaticMarkup(<WeaponPicker open onClose={noop} data={data} hunter="blade" current={{ kind: 'data', weaponId: w.id }} onPickWeapon={noop} onPickCustom={noop} />)
+
+  it.each([
+    ['Switch Axe', 'Phial type', 'Any phial'],
+    ['Charge Blade', 'Phial type', 'Any phial'],
+    ['Gunlance', 'Shelling', 'Any shelling'],
+    ['Hunting Horn', 'Plays song effect', 'Any song'],
+  ])('%s has a select labeled "%s" with "%s" first', (cls, label, any) => {
+    const h = picker(firstOf(cls))
+    expect(h).toContain(`<select aria-label="${label}"`)
+    expect(h).toMatch(new RegExp(`<select aria-label="${label}"[^>]*><option value="" selected="">${any}</option>`))
+    expect(h.match(/<select /g)).toHaveLength(1)
+  })
+
+  it('other classes have no filter select', () => {
+    for (const cls of ['Great Sword', 'Hammer', 'Bow']) expect(picker(firstOf(cls))).not.toContain('<select')
+  })
+
+  it('Switch Axe, Charge Blade and Gunlance rows show their value on the stats line; other classes do not', () => {
+    for (const [cls, label] of [['Switch Axe', 'Phial'], ['Charge Blade', 'Phial'], ['Gunlance', 'Shelling']] as const) {
+      const w = firstOf(cls)
+      const t = text(row(w))
+      const value = label === 'Phial' ? w.extra.phial : w.extra.shellingType
+      expect(t).toContain(`Aff ${t.match(/Aff (\S+)/)?.[1]} ${label} ${value}`)
+    }
+    expect(text(row(firstOf('Great Sword')))).not.toMatch(/Phial|Shelling/)
+    expect(text(row(firstOf('Hunting Horn')))).not.toMatch(/Phial|Shelling/)
+  })
+
+  it('no style attribute and no nested button in what the filters and values add', () => {
+    for (const cls of ['Switch Axe', 'Gunlance']) {
+      const h = picker(firstOf(cls))
+      expect(h.match(/<select[^>]*>/)?.[0]).not.toContain('style=')
+      expect(h).not.toMatch(/<button[^>]*>(?:(?!<\/button>).)*<button/s)
+      const stats = row(firstOf(cls))
+      const seg = stats.slice(stats.indexOf('Atk'), stats.indexOf('Aff') + 200)
+      expect(seg).not.toContain('style=')
+    }
   })
 })

@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input'
 import { Modal } from '@/components/ui/Modal'
 import type { GameData, HornSong, Weapon } from '@/data/types'
 import { trueRaw } from '@/lib/damage'
-import { distinctEffects, effectsByNotes, visibleWithAncestors } from '@/lib/hornNotes'
+import { visibleWithAncestors } from '@/lib/hornNotes'
+import { filterFor, traitOf } from '@/lib/weaponFilters'
 import { rarityTextColor } from '@/lib/rarity'
 import { cn } from '@/lib/utils'
 import { BLADEMASTER_CLASSES, GUNNER_CLASSES, hunterTypeOfClass, type WeaponClass, WEAPON_CLASSES } from '@/lib/weaponClass'
@@ -159,6 +160,7 @@ export function WeaponRow({
   const notes = w.class === 'Hunting Horn' ? w.hornNotes : null
   const double = isDoubleAffinity(w)
   const elements = elementParts(w)
+  const trait = traitOf(w)
   const trueValue = trueRaw(w) // attack / class multiplier, an exact integer in the data; null for an unknown class
   return (
     <li
@@ -209,6 +211,12 @@ export function WeaponRow({
             <span className="text-muted-foreground">Aff </span>
             <span className="font-mono">{formatAffinity(w)}</span>
           </span>
+          {trait && (
+            <span>
+              <span className="text-muted-foreground">{trait.label} </span>
+              {trait.value}
+            </span>
+          )}
           <span className="flex flex-wrap gap-x-2">
             {elements.length === 0 ? (
               <span className="text-muted-foreground">-</span>
@@ -253,23 +261,24 @@ function ClassList({
     const t = buildWeaponTree(weapons, allById)
     return t.hasCycle ? flatTree(weapons, t.issues) : t
   }, [weapons, allById])
-  // Hunting Horn only: keep the horns that play the chosen effect and their ancestors; the rest of the tree is hidden.
-  const effects = useMemo(() => (cls === 'Hunting Horn' ? { list: distinctEffects(horn), byNotes: effectsByNotes(horn) } : null), [cls, horn])
+  // A class filter (horns by song effect, phial type, shelling): matching weapons and their ancestors stay, the rest is hidden.
+  // The choice lives here, so it resets to "any" when the class is left.
+  const filter = useMemo(() => filterFor(cls, horn, weapons), [cls, horn, weapons])
   const [effect, setEffect] = useState('')
-  const effectFilter = effects !== null && effect !== ''
+  const effectFilter = filter !== null && effect !== ''
   const { tree, ancestorOnly } = useMemo(() => {
-    if (!effectFilter || !effects) return { tree: fullTree, ancestorOnly: new Set<number>() }
+    if (!effectFilter || !filter) return { tree: fullTree, ancestorOnly: new Set<number>() }
     const { visible, ancestorOnly } = visibleWithAncestors(
       fullTree.rows.map((r) => ({ id: r.weapon.id, parentId: r.parentId })),
       (id) => {
-        const notes = allById.get(id)?.hornNotes
-        return !!notes && !!effects.byNotes.get(notes)?.has(effect)
+        const w = allById.get(id)
+        return !!w && filter.matches(w, effect)
       },
     )
     const rows = fullTree.rows.filter((r) => visible.has(r.weapon.id))
     const parents = new Set(rows.map((r) => r.parentId))
     return { tree: { ...fullTree, rows: rows.map((r) => ({ ...r, hasChildren: parents.has(r.weapon.id) })) }, ancestorOnly }
-  }, [fullTree, effectFilter, effects, effect, allById])
+  }, [fullTree, effectFilter, filter, effect, allById])
   const broken = tree.issues.some((i) => i.kind === 'cycle')
   const hasFinal = useMemo(() => hasFinalForms(weapons), [weapons])
   const matchCount = tree.rows.length - ancestorOnly.size
@@ -386,10 +395,10 @@ function ClassList({
               No final-form data for this class
             </span>
           )}
-          {effects && (
-            <select aria-label="Plays song effect" value={effect} onChange={(e) => setEffect(e.target.value)} className={cn(selectClass, 'w-auto max-w-full')}>
-              <option value="">Any song</option>
-              {effects.list.map((name) => (
+          {filter && (
+            <select aria-label={filter.label} value={effect} onChange={(e) => setEffect(e.target.value)} className={cn(selectClass, 'w-auto max-w-full')}>
+              <option value="">{filter.any}</option>
+              {filter.options.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
@@ -414,12 +423,12 @@ function ClassList({
         )}
       </div>
       <p className="px-4 py-2 text-xs text-muted-foreground" aria-live="polite">
-        {effectFilter && rows.length === 0
-          ? 'No horns play this effect'
+        {effectFilter && filter && rows.length === 0
+          ? filter.empty
           : q !== ''
-            ? `${rows.filter((r) => !r.context).length} matches for '${q}'`
-            : effectFilter
-              ? `${matchCount} ${matchCount === 1 ? 'horn plays' : 'horns play'} this effect`
+            ? `${rows.filter((r) => !r.context && !ancestorOnly.has(r.weapon.id)).length} matches for '${q}'`
+            : effectFilter && filter
+              ? filter.count(matchCount)
               : `${rows.length} ${rows.length === 1 ? 'weapon' : 'weapons'}`}
       </p>
       <ul id={`${base}-tree`} role="tree" aria-label={`${cls} weapons`} className="min-h-0 flex-1 overflow-y-auto border-t">
